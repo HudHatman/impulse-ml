@@ -7,6 +7,7 @@ const {
   DatasetBuilder: { DatasetVocabularyBuilder },
   DatasetBuilderSource: { DatasetVocabularyBuilderSourceTextFile },
   DatasetModifier: { MinMaxScalingDatasetModifier, MissingDataScalingDatasetModifier, ShuffleDatasetModifier },
+  Calc,
 } = require("../dist/impulse-ml.dev.js");
 const path = require("path");
 
@@ -44,7 +45,7 @@ DatasetVocabularyBuilder.fromSource(
   const network = builder.getNetwork();
   const iterations = 10;
   const learningRate = 0.001;
-  const data = inputDataset.buildData(40, 1);
+  const data = inputDataset.buildData(40, 10);
   console.log("Data built.");
 
   for (let i = 0; i < iterations; i++) {
@@ -55,14 +56,17 @@ DatasetVocabularyBuilder.fromSource(
 
       const layer = network.getLayers()[0];
 
-      layer.Wax.replace(layer.Wax.subtract(layer.dWax.multiply(learningRate)));
-      layer.Waa.replace(layer.Waa.subtract(layer.dWaa.multiply(learningRate)));
-      layer.Wya.replace(layer.Wya.subtract(layer.dWya.multiply(learningRate)));
-      layer.ba.replace(layer.ba.subtract(layer.dba.multiply(learningRate)));
-      layer.by.replace(layer.by.subtract(layer.dby.multiply(learningRate)));
+      // Update weights using Calc.instance for GPU operations
+      /*Calc.instance(({ multiply, subtract }) => {
+        layer.Wax = subtract(layer.Wax, multiply(layer.dWax, learningRate));
+        layer.Waa = subtract(layer.Waa, multiply(layer.dWaa, learningRate));
+        layer.Wya = subtract(layer.Wya, multiply(layer.dWya, learningRate));
+        layer.ba = subtract(layer.ba, multiply(layer.dba, learningRate));
+        layer.by = subtract(layer.by, multiply(layer.dby, learningRate));
+      });*/
 
       if (j % 50 === 0) {
-        console.log(`SAMPLE at iteration ${j}: ${network.sample(inputDataset).replace(/\n/g, "")}\n---END SAMPLE.`);
+        //console.log(`SAMPLE at iteration ${j}: ${network.sample(inputDataset).replace(/\n/g, "")}\n---END SAMPLE.`);
       }
     }
     console.log(network.sample(inputDataset));
