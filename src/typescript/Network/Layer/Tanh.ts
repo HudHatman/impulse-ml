@@ -1,4 +1,4 @@
-import { CalcMatrix2D } from "../../Math";
+import { CalcMatrix2D, Calc } from "../../Math";
 import { LayerType } from "../../types";
 import { AbstractLayer1D } from "./AbstractLayer1D";
 
@@ -12,7 +12,9 @@ class TanhLayer extends AbstractLayer1D {
   }
 
   derivative(sigma: CalcMatrix2D): CalcMatrix2D {
-    return sigma.tanhDerivative();
+    return Calc.instance(({tanhDerivative}) => {
+      return tanhDerivative(sigma);
+    });
   }
 }
 

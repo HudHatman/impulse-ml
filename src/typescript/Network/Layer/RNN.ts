@@ -84,15 +84,18 @@ class RNNLayer extends AbstractLayer {
     });
     this.yCache = [];
 
-    Calc.instance(({ setZeros, dot, transpose, add, tanh, softmax }) => {
+    Calc.instance(({ setZeros, dot, add, tanh, softmax }) => {
       this.aCache[0] = new CalcMatrix2D(this.getHeight(), 1).allocate();
 
       setZeros(this.aCache[0]);
 
       for (let row = 0, aCacheIndex = 1; row < input.length; row++, aCacheIndex++) {
-        const z = add(dot(this.Waa, this.aCache[aCacheIndex - 1]), add(dot(this.Wax, transpose(input[row])), this.ba));
-        this.aCache[aCacheIndex] = tanh(z);
+        const term1 = dot(this.Waa, this.aCache[aCacheIndex - 1]);
+          const term2 = dot(this.Wax, input[row]);
+        const term23 = add(term2, this.ba);
+        const z = add(term1, term23);
 
+        this.aCache[aCacheIndex] = tanh(z);
         const z_y = add(dot(this.Wya, this.aCache[aCacheIndex]), this.by);
         this.yCache[row] = softmax(z_y);
       }

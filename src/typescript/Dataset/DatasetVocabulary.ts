@@ -74,7 +74,8 @@ export class DatasetVocabulary {
     example.split("").forEach((ch, row) => {
       const newArr: Array<number> = new Array(this.chars.length).fill(0);
       newArr[[this.getCharIndices()[ch]]] = 1;
-      data[row] = new CalcMatrix2D(1, this.chars.length).allocate().set(newArr);
+      // Create column vector (vocabSize, 1) instead of row vector (1, vocabSize)
+      data[row] = new CalcMatrix2D(this.chars.length, 1).allocate().set(newArr);
     });
     return data;
   }

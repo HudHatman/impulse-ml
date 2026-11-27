@@ -107,11 +107,7 @@ export class CalcElement {
     this.destroy();
     this._dims = other.dims();
     this.allocate();
-    this._memory.setWidth(other.rows());
-    this._memory.setHeight(other.cols());
-    this._memory.setDepth(other.depth());
     this._memory.copyFrom(other.getMemory());
-    this._dims = other.dims();
     return this;
   }
 

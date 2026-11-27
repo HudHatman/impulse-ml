@@ -1,4 +1,4 @@
-#define EIGEN_NO_DEBUG
+//#define EIGEN_NO_DEBUG
 #define EIGEN_USE_BLAS
 
 #include "algebra.h"
@@ -261,8 +261,9 @@ void algebra_add_number(MEMORY * inputs, MEMORY * outputs) {
 
     Eigen::Map<Eigen::MatrixXd> m1(inputs[0].memory, inputs[0].rows, inputs[0].cols);
     double num = inputs[1].memory[0];
+    Eigen::Map<Eigen::MatrixXd> result(inputs[2].memory, inputs[2].rows, inputs[2].cols);
 
-    m1 = m1.array() + num;
+    result = m1.array() + num;
 }
 
 void algebra_logistic_forward_propagation(MEMORY * inputs, MEMORY * outputs) {

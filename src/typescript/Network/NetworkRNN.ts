@@ -1,5 +1,5 @@
 import { Dimension, Layers } from "../types";
-import { CalcMatrix2D } from "../Math";
+import { Calc, CalcMatrix2D } from "../Math";
 import * as fs from "fs";
 import { RNNLayer } from "./Layer";
 import { DatasetVocabulary } from "../Dataset/DatasetVocabulary";
@@ -28,20 +28,29 @@ class NetworkRNN extends AbstractNetwork {
   }
 
   sample(inputDataset: DatasetVocabulary, maxSize = 50) {
-    const x = new CalcMatrix2D(inputDataset.getCharsLength(), 1).allocate().setZeros();
-    const a = new CalcMatrix2D(this.layers[0].Waa.dims()[0], 1).allocate().setRandom(1);
+    let x = new CalcMatrix2D(inputDataset.getCharsLength(), 1).allocate();
+    x = Calc.instance((calc) => calc.setZeros(x));
+
+    let a = new CalcMatrix2D(this.layers[0].Waa.dims()[0], 1).allocate();
+    a = Calc.instance((calc) => calc.setRandom(a));
+
     let count = 0;
     let generated = "";
 
     while (count < maxSize) {
-      a.replace(this.layers[0].Waa.dot(a).add(this.layers[0].Wax.dot(x)).add(this.layers[0].ba).tanh());
-      const z = this.layers[0].Wya.dot(a).add(this.layers[0].by);
-      const p = z.softmax();
+      Calc.instance(({dot, add, tanh, transpose, softmax}) => {
+        const z = add(add(dot(this.layers[0].Waa, a), dot(this.layers[0].Wax, x)), this.layers[0].ba);
+        a = tanh(z);
+       
+        const z_y = add(dot(this.layers[0].Wya, a), this.layers[0].by);
+        const p = softmax(z_y);
 
-      const char = inputDataset.getChars()[p.maxCoeff().get()[0]];
-      generated += char;
+        const char = inputDataset.getChars()[p.maxCoeff().get()[0]];
+        generated += char;
 
-      count += 1;
+        count += 1;
+      })
+      
     }
 
     return generated;

@@ -92,9 +92,16 @@ export class Calc {
         return m;
       },
       tanh: (m: CalcMatrix2D) => {
-        new Calc().exec("algebra", "algebra_tanh", false)([m]);
+        const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
+        new Calc().exec("algebra", "algebra_tanh", false)([m, result]);
 
-        return m;
+        return result;
+      },
+      tanhDerivative: (m: CalcMatrix2D) => {
+        const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
+        new Calc().exec("algebra", "algebra_tanh_derivative", false)([m, result]);
+
+        return result;
       },
       setRandom: (m: CalcMatrix2D, number: number) => {
         const nb = new CalcScalar().allocate().set([number]);
@@ -105,14 +112,16 @@ export class Calc {
       add: (m: CalcMatrix2D, n: CalcMatrix2D | number) => {
         if (typeof n === "number") {
           const num = new CalcScalar().allocate().set([n]);
-          new Calc().exec("algebra", "algebra_add_number", false)([m, num]);
-          return m;
+          let result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
+          new Calc().exec("algebra", "algebra_add_number", false)([m, num, result]);
+          return result;
         } else {
           if (m.rows() !== n.rows() || m.cols() !== n.cols()) {
             throw new Error("Add - dimension error");
           }
-          new Calc().exec("algebra", "algebra_add_matrix", false)([m, n]);
-          return m;
+          let result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
+          new Calc().exec("algebra", "algebra_add_matrix", false)([m, n, result]);
+          return result;
         }
       },
       leakyRelu: (m: CalcMatrix2D, alpha: number) => {
@@ -130,6 +139,9 @@ export class Calc {
         return m;
       },
       subtract(m: CalcMatrix2D, num: CalcMatrix2D | number) {
+        if (m.rows() !== num.rows() || m.cols() !== num.cols()) {
+          throw new Error("Subtract - dimension error");
+        }
         const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
         new Calc().exec("algebra", "algebra_subtract", false)([m, num, result]);
         return result;
@@ -174,6 +186,10 @@ export class Calc {
       },
       dot: (m: CalcMatrix2D, n: CalcMatrix2D) => {
         const result = new CalcMatrix2D(m.rows(), n.cols()).allocate();
+        if (n.rows() !== m.cols()) {
+          console.trace();
+          throw new Error("DOT - Dimension error");
+        }
         new Calc().exec("algebra", "algebra_dot", false)([m, n, result]);
         return result;
       },
