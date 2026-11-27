@@ -91,6 +91,11 @@ export class Calc {
 
         return m;
       },
+      tanh: (m: CalcMatrix2D) => {
+        new Calc().exec("algebra", "algebra_tanh", false)([m]);
+
+        return m;
+      },
       setRandom: (m: CalcMatrix2D, number: number) => {
         const nb = new CalcScalar().allocate().set([number]);
         new Calc().exec("matrix", "matrix_set_random", false)([m, nb]);

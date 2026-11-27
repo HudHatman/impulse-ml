@@ -880,6 +880,10 @@ var Calc = /*#__PURE__*/function () {
           new Calc().exec("matrix", "matrix_set_zeros", false)([m]);
           return m;
         },
+        tanh: function tanh(m) {
+          new Calc().exec("algebra", "algebra_tanh", false)([m]);
+          return m;
+        },
         setRandom: function setRandom(m, number) {
           var nb = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([number]);
           new Calc().exec("matrix", "matrix_set_random", false)([m, nb]);
@@ -2321,35 +2325,143 @@ var BackpropagationRNN = /*#__PURE__*/function (_AbstractBackPropagat) {
     key: "propagate",
     value: function propagate(input, numberOfExamples, layer, sigma, isLastLayer) {
       var result = [];
-      var dANext = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(layer.aCache[0].rows(), layer.aCache[0].cols()).allocate().setZeros();
+      var dANext = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(layer.aCache[0].rows(), layer.aCache[0].cols()).allocate();
+      dANext = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+        return calc.setZeros(dANext);
+      });
 
       // Reset accumulated gradients before BPTT
-      layer.dWax.setZeros();
-      layer.dWaa.setZeros();
-      layer.dWya.setZeros();
-      layer.dba.setZeros();
-      layer.dby.setZeros();
-      for (var t = input.length - 1; t >= 0; --t) {
-        var dy = layer.yCache[t].subtract(input[t].transpose());
+      layer.dWax = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+        return calc.setZeros(layer.dWax);
+      });
+      layer.dWaa = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+        return calc.setZeros(layer.dWaa);
+      });
+      layer.dWya = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+        return calc.setZeros(layer.dWya);
+      });
+      layer.dba = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+        return calc.setZeros(layer.dba);
+      });
+      layer.dby = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+        return calc.setZeros(layer.dby);
+      });
+      var _loop = function _loop(t) {
+        // dy = yCache[t] - transpose(input[t])
+        var inputT = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.transpose(input[t]);
+        });
+        var dy = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.subtract(layer.yCache[t], inputT);
+        });
+
+        // dWya += dy * transpose(aCache[t+1])
+        var aCacheT = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.transpose(layer.aCache[t + 1]);
+        });
+        var dyDotAcacheT = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.dot(dy, aCacheT);
+        });
         var dWya = layer.dWya.clone();
-        layer.dWya.replace(dWya.add(dy.dot(layer.aCache[t + 1].transpose())));
+        layer.dWya.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.add(dWya, dyDotAcacheT);
+        }));
+
+        // dby += dy
         var dby = layer.dby.clone();
-        layer.dby.replace(dby.add(dy));
-        var da = layer.Wya.transpose().dot(dy).add(dANext);
-        var dza = da.multiply(layer.aCache[t + 1].tanhDerivative());
+        layer.dby.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.add(dby, dy);
+        }));
+
+        // da = transpose(Wya) * dy + dANext
+        var WyaT = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.transpose(layer.Wya);
+        });
+        var WyaTdotDy = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.dot(WyaT, dy);
+        });
+        var da = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.add(WyaTdotDy, dANext);
+        });
+
+        // dza = da * tanhDerivative(aCache[t+1])
+        var tanhDeriv = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(layer.aCache[t + 1].rows(), layer.aCache[t + 1].cols()).allocate();
+        tanhDeriv.copyFrom(layer.aCache[t + 1]);
+        // Note: tanhDerivative needs to be implemented in Calc.instance or use existing method
+        var dza = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.multiply(da, tanhDeriv);
+        });
+
+        // dWaa += dza * transpose(aCache[t])
+        var aCacheTForWaa = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.transpose(layer.aCache[t]);
+        });
+        var dzaDotAcacheTForWaa = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.dot(dza, aCacheTForWaa);
+        });
         var dWaa = layer.dWaa.clone();
-        layer.dWaa.replace(dWaa.add(dza.dot(layer.aCache[t].transpose())));
+        layer.dWaa.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.add(dWaa, dzaDotAcacheTForWaa);
+        }));
+
+        // dWax += dza * input[t]
+        var dzaDotInput = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.dot(dza, input[t]);
+        });
         var dWax = layer.dWax.clone();
-        layer.dWax.replace(dWax.add(dza.dot(input[t])));
+        layer.dWax.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.add(dWax, dzaDotInput);
+        }));
+
+        // dba += dza
         var dba = layer.dba.clone();
-        layer.dba.replace(dba.add(dza));
-        dANext.replace(layer.Waa.transpose().dot(dza));
-        result.push(dANext);
-        layer.dWax.replace(layer.dWax.setMax(5).setMin(-5));
-        layer.dWya.replace(layer.dWya.setMax(5).setMin(-5));
-        layer.dWaa.replace(layer.dWaa.setMax(5).setMin(-5));
-        layer.dba.replace(layer.dba.setMax(5).setMin(-5));
-        layer.dby.replace(layer.dby.setMax(5).setMin(-5));
+        layer.dba.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.add(dba, dza);
+        }));
+
+        // dANext = transpose(Waa) * dza
+        var WaaT = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.transpose(layer.Waa);
+        });
+        dANext.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.dot(WaaT, dza);
+        }));
+        result.push(dANext.clone());
+
+        // Gradient clipping: clip values between -5 and 5
+        layer.dWax.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.setMax(layer.dWax, 5);
+        }));
+        layer.dWax.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.setMin(layer.dWax, -5);
+        }));
+        layer.dWya.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.setMax(layer.dWya, 5);
+        }));
+        layer.dWya.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.setMin(layer.dWya, -5);
+        }));
+        layer.dWaa.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.setMax(layer.dWaa, 5);
+        }));
+        layer.dWaa.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.setMin(layer.dWaa, -5);
+        }));
+        layer.dba.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.setMax(layer.dba, 5);
+        }));
+        layer.dba.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.setMin(layer.dba, -5);
+        }));
+        layer.dby.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.setMax(layer.dby, 5);
+        }));
+        layer.dby.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
+          return calc.setMin(layer.dby, -5);
+        }));
+      };
+      for (var t = input.length - 1; t >= 0; --t) {
+        _loop(t);
       }
       return result;
     }
