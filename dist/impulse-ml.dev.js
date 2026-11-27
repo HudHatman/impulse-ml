@@ -881,6 +881,11 @@ var Calc = /*#__PURE__*/function () {
           new Calc().exec("matrix", "matrix_set_zeros", false)([m]);
           return m;
         },
+        oneMinus: function oneMinus(m) {
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+          new Calc().exec("algebra", "algebra_one_minus", false)([m, result]);
+          return result;
+        },
         tanh: function tanh(m) {
           var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
           new Calc().exec("algebra", "algebra_tanh", false)([m, result]);
@@ -920,11 +925,16 @@ var Calc = /*#__PURE__*/function () {
           return m;
         },
         subtract: function subtract(m, num) {
-          if (m.rows() !== num.rows() || m.cols() !== num.cols()) {
-            throw new Error("Subtract - dimension error");
-          }
           var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
-          new Calc().exec("algebra", "algebra_subtract", false)([m, num, result]);
+          if (typeof num === "number") {
+            var _num = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([num]);
+            new Calc().exec("algebra", "algebra_subtract", false)([m, _num, result]);
+          } else {
+            if (m.rows() !== num.rows() || m.cols() !== num.cols()) {
+              throw new Error("Subtract - dimension error");
+            }
+            new Calc().exec("algebra", "algebra_subtract", false)([m, num, result]);
+          }
           return result;
         },
         multiply: function multiply(m, n) {
@@ -978,12 +988,12 @@ var Calc = /*#__PURE__*/function () {
         },
         row: function row(m, index) {
           var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(1, m.cols()).allocate();
-          new Calc().exec("matrix", "matrix_row", false)([m, new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set(new Float64Array([index])), result]);
+          new Calc().exec("matrix", "matrix_row", false)([m, new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([index]), result]);
           return result;
         },
         col: function col(m, index) {
           var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), 1).allocate();
-          new Calc().exec("matrix", "matrix_col", false)([m, new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set(new Float64Array([index])), result]);
+          new Calc().exec("matrix", "matrix_col", false)([m, new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([index]), result]);
           return result;
         },
         maxCoeff: function maxCoeff(m) {
@@ -2338,143 +2348,48 @@ var BackpropagationRNN = /*#__PURE__*/function (_AbstractBackPropagat) {
     value: function propagate(input, numberOfExamples, layer, sigma, isLastLayer) {
       var result = [];
       var dANext = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(layer.aCache[0].rows(), layer.aCache[0].cols()).allocate();
-      dANext = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-        return calc.setZeros(dANext);
+      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
+        var setZeros = _ref.setZeros,
+          add = _ref.add,
+          dot = _ref.dot,
+          transpose = _ref.transpose,
+          subtract = _ref.subtract,
+          multiply = _ref.multiply,
+          setMax = _ref.setMax,
+          setMin = _ref.setMin,
+          oneMinus = _ref.oneMinus;
+        setZeros(dANext);
+        setZeros(layer.dWax);
+        setZeros(layer.dWaa);
+        setZeros(layer.dWya);
+        setZeros(layer.dba);
+        setZeros(layer.dby);
+        for (var t = input.length - 1; t >= 0; --t) {
+          var dy = subtract(layer.yCache[t], input[t]);
+          var dWya = layer.dWya.clone();
+          layer.dWya.replace(add(dWya, dot(dy, transpose(layer.aCache[t + 1]))));
+          var dby = layer.dby.clone();
+          layer.dby.replace(add(dby, dy));
+          var da = add(dot(transpose(layer.Wya), dy), dANext);
+          var aSquared = multiply(layer.aCache[t + 1], layer.aCache[t + 1]);
+          var oneMinusASquared = oneMinus(aSquared);
+          var dtanh = multiply(da, oneMinusASquared);
+          var dWaa = layer.dWaa.clone();
+          layer.dWaa.replace(add(dWaa, dot(dtanh, transpose(layer.aCache[t]))));
+          var dWax = layer.dWax.clone();
+          layer.dWax.replace(add(dWax, dot(dtanh, transpose(input[t]))));
+          var dba = layer.dba.clone();
+          layer.dba.replace(add(dba, dtanh));
+          var r = dot(transpose(layer.Waa), dtanh);
+          dANext.replace(r);
+          result.push(r);
+        }
+        layer.dWax.replace(setMax(setMin(layer.dWax, -5), 5));
+        layer.dWya.replace(setMax(setMin(layer.dWya, -5), 5));
+        layer.dWaa.replace(setMax(setMin(layer.dWaa, -5), 5));
+        layer.dba.replace(setMax(setMin(layer.dba, -5), 5));
+        layer.dby.replace(setMax(setMin(layer.dby, -5), 5));
       });
-
-      // Reset accumulated gradients before BPTT
-      layer.dWax = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-        return calc.setZeros(layer.dWax);
-      });
-      layer.dWaa = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-        return calc.setZeros(layer.dWaa);
-      });
-      layer.dWya = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-        return calc.setZeros(layer.dWya);
-      });
-      layer.dba = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-        return calc.setZeros(layer.dba);
-      });
-      layer.dby = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-        return calc.setZeros(layer.dby);
-      });
-      var _loop = function _loop(t) {
-        // dy = yCache[t] - transpose(input[t])
-        var inputT = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.transpose(input[t]);
-        });
-        var dy = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.subtract(layer.yCache[t], inputT);
-        });
-
-        // dWya += dy * transpose(aCache[t+1])
-        var aCacheT = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.transpose(layer.aCache[t + 1]);
-        });
-        var dyDotAcacheT = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.dot(dy, aCacheT);
-        });
-        var dWya = layer.dWya.clone();
-        layer.dWya.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.add(dWya, dyDotAcacheT);
-        }));
-
-        // dby += dy
-        var dby = layer.dby.clone();
-        layer.dby.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.add(dby, dy);
-        }));
-
-        // da = transpose(Wya) * dy + dANext
-        var WyaT = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.transpose(layer.Wya);
-        });
-        var WyaTdotDy = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.dot(WyaT, dy);
-        });
-        var da = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.add(WyaTdotDy, dANext);
-        });
-
-        // dza = da * tanhDerivative(aCache[t+1])
-        var tanhDeriv = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(layer.aCache[t + 1].rows(), layer.aCache[t + 1].cols()).allocate();
-        tanhDeriv.copyFrom(layer.aCache[t + 1]);
-        // Note: tanhDerivative needs to be implemented in Calc.instance or use existing method
-        var dza = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.multiply(da, tanhDeriv);
-        });
-
-        // dWaa += dza * transpose(aCache[t])
-        var aCacheTForWaa = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.transpose(layer.aCache[t]);
-        });
-        var dzaDotAcacheTForWaa = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.dot(dza, aCacheTForWaa);
-        });
-        var dWaa = layer.dWaa.clone();
-        layer.dWaa.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.add(dWaa, dzaDotAcacheTForWaa);
-        }));
-
-        // dWax += dza * input[t]
-        var dzaDotInput = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.dot(dza, input[t]);
-        });
-        var dWax = layer.dWax.clone();
-        layer.dWax.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.add(dWax, dzaDotInput);
-        }));
-
-        // dba += dza
-        var dba = layer.dba.clone();
-        layer.dba.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.add(dba, dza);
-        }));
-
-        // dANext = transpose(Waa) * dza
-        var WaaT = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.transpose(layer.Waa);
-        });
-        dANext.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.dot(WaaT, dza);
-        }));
-        result.push(dANext.clone());
-
-        // Gradient clipping: clip values between -5 and 5
-        layer.dWax.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.setMax(layer.dWax, 5);
-        }));
-        layer.dWax.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.setMin(layer.dWax, -5);
-        }));
-        layer.dWya.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.setMax(layer.dWya, 5);
-        }));
-        layer.dWya.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.setMin(layer.dWya, -5);
-        }));
-        layer.dWaa.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.setMax(layer.dWaa, 5);
-        }));
-        layer.dWaa.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.setMin(layer.dWaa, -5);
-        }));
-        layer.dba.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.setMax(layer.dba, 5);
-        }));
-        layer.dba.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.setMin(layer.dba, -5);
-        }));
-        layer.dby.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.setMax(layer.dby, 5);
-        }));
-        layer.dby.replace(_Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (calc) {
-          return calc.setMin(layer.dby, -5);
-        }));
-      };
-      for (var t = input.length - 1; t >= 0; --t) {
-        _loop(t);
-      }
       return result;
     }
   }]);

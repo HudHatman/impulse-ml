@@ -109,7 +109,7 @@ void algebra_log(MEMORY * inputs, MEMORY * outputs) {
     });
 }
 
-void algebra_minus_one(MEMORY * inputs, MEMORY * outputs) {
+void algebra_one_minus(MEMORY * inputs, MEMORY * outputs) {
     init();
 
     Eigen::Map<Eigen::MatrixXd> m(inputs[0].memory, inputs[0].rows, inputs[0].cols);

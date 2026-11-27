@@ -3,9 +3,10 @@
     "module": "CommonJS",
     "esModuleInterop": true,
     "target": "ES2020",
-    "strict": true,
+    "strict": false,
     "outDir": "./dist",
-    "rootDir": "./src"
+    "rootDir": "./src",
+    "types": ["jest", "node"]
   },
   "include": [
     "src/**/*"

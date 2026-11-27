@@ -91,6 +91,12 @@ export class Calc {
 
         return m;
       },
+      oneMinus: (m: CalcMatrix2D) => {
+        const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
+        new Calc().exec("algebra", "algebra_one_minus", false)([m, result]);
+
+        return result;
+      },
       tanh: (m: CalcMatrix2D) => {
         const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
         new Calc().exec("algebra", "algebra_tanh", false)([m, result]);
@@ -139,11 +145,18 @@ export class Calc {
         return m;
       },
       subtract(m: CalcMatrix2D, num: CalcMatrix2D | number) {
-        if (m.rows() !== num.rows() || m.cols() !== num.cols()) {
-          throw new Error("Subtract - dimension error");
-        }
         const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
-        new Calc().exec("algebra", "algebra_subtract", false)([m, num, result]);
+        
+        if (typeof num === "number") {
+          const _num = new CalcScalar().allocate().set([num]);
+          new Calc().exec("algebra", "algebra_subtract", false)([m, _num, result]);
+        } else {
+          if (m.rows() !== num.rows() || m.cols() !== num.cols()) {
+            throw new Error("Subtract - dimension error");
+          }
+          new Calc().exec("algebra", "algebra_subtract", false)([m, num, result]);
+        }
+        
         return result;
       },
       multiply: (m: CalcMatrix2D, n: CalcMatrix2D | number) => {
@@ -203,16 +216,16 @@ export class Calc {
           "matrix",
           "matrix_row",
           false,
-        )([m, new CalcScalar().allocate().set(new Float64Array([index])), result]);
+        )([m, new CalcScalar().allocate().set([index]), result]);
         return result;
       },
-      col(m: CalcMatrix2D, index: Number): CalcMatrix2D {
+      col(m: CalcMatrix2D, index: number): CalcMatrix2D {
         const result = new CalcMatrix2D(m.rows(), 1).allocate();
         new Calc().exec(
           "matrix",
           "matrix_col",
           false,
-        )([m, new CalcScalar().allocate().set(new Float64Array([index])), result]);
+        )([m, new CalcScalar().allocate().set([index]), result]);
         return result;
       },
       maxCoeff: (m: CalcMatrix2D) => {

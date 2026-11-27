@@ -13,78 +13,49 @@ export class BackpropagationRNN extends AbstractBackPropagation {
   ): Array<CalcMatrix2D> {
     const result: Array<CalcMatrix2D> = [];
     let dANext = new CalcMatrix2D(layer.aCache[0].rows(), layer.aCache[0].cols()).allocate();
-    dANext = Calc.instance((calc) => calc.setZeros(dANext));
 
-    // Reset accumulated gradients before BPTT
-    layer.dWax = Calc.instance((calc) => calc.setZeros(layer.dWax));
-    layer.dWaa = Calc.instance((calc) => calc.setZeros(layer.dWaa));
-    layer.dWya = Calc.instance((calc) => calc.setZeros(layer.dWya));
-    layer.dba = Calc.instance((calc) => calc.setZeros(layer.dba));
-    layer.dby = Calc.instance((calc) => calc.setZeros(layer.dby));
-
-    for (let t = input.length - 1; t >= 0; --t) {
-      // dy = yCache[t] - transpose(input[t])
-      const inputT = Calc.instance((calc) => calc.transpose(input[t]));
-      const dy = Calc.instance((calc) => calc.subtract(layer.yCache[t], inputT));
+    Calc.instance(({ setZeros, add, dot, transpose, subtract, multiply, setMax, setMin, oneMinus, }) => {
+      setZeros(dANext);
+      setZeros(layer.dWax);
+      setZeros(layer.dWaa);
+      setZeros(layer.dWya);
+      setZeros(layer.dba);
+      setZeros(layer.dby);
       
-      // dWya += dy * transpose(aCache[t+1])
-      const aCacheT = Calc.instance((calc) => calc.transpose(layer.aCache[t + 1]));
-      const dyDotAcacheT = Calc.instance((calc) => calc.dot(dy, aCacheT));
-      const dWya = layer.dWya.clone();
-      layer.dWya.replace(Calc.instance((calc) => calc.add(dWya, dyDotAcacheT)));
+      for (let t = input.length - 1; t >= 0; --t) {
+        const dy = subtract(layer.yCache[t], input[t]);
+        const dWya = layer.dWya.clone();
+        layer.dWya.replace(add(dWya, dot(dy, transpose(layer.aCache[t + 1]))));
 
-      // dby += dy
-      const dby = layer.dby.clone();
-      layer.dby.replace(Calc.instance((calc) => calc.add(dby, dy)));
+        const dby = layer.dby.clone();
+        layer.dby.replace(add(dby, dy));
+        const da = add(dot(transpose(layer.Wya), dy), dANext)
 
-      // da = transpose(Wya) * dy + dANext
-      const WyaT = Calc.instance((calc) => calc.transpose(layer.Wya));
-      const WyaTdotDy = Calc.instance((calc) => calc.dot(WyaT, dy));
-      const da = Calc.instance((calc) => calc.add(WyaTdotDy, dANext));
+        const aSquared = multiply(layer.aCache[t + 1], layer.aCache[t + 1]);
+        const oneMinusASquared = oneMinus(aSquared);
+        const dtanh = multiply(da, oneMinusASquared);
 
-      // dza = da * tanhDerivative(aCache[t+1])
-      const tanhDeriv = new CalcMatrix2D(layer.aCache[t + 1].rows(), layer.aCache[t + 1].cols()).allocate();
-      tanhDeriv.copyFrom(layer.aCache[t + 1]);
-      // Note: tanhDerivative needs to be implemented in Calc.instance or use existing method
-      const dza = Calc.instance((calc) => calc.multiply(da, tanhDeriv));
+        const dWaa = layer.dWaa.clone();
+        layer.dWaa.replace(add(dWaa, dot(dtanh, transpose(layer.aCache[t]))));
 
-      // dWaa += dza * transpose(aCache[t])
-      const aCacheTForWaa = Calc.instance((calc) => calc.transpose(layer.aCache[t]));
-      const dzaDotAcacheTForWaa = Calc.instance((calc) => calc.dot(dza, aCacheTForWaa));
-      const dWaa = layer.dWaa.clone();
-      layer.dWaa.replace(Calc.instance((calc) => calc.add(dWaa, dzaDotAcacheTForWaa)));
+        const dWax = layer.dWax.clone();
+        layer.dWax.replace(add(dWax, dot(dtanh, transpose(input[t]))));
 
-      // dWax += dza * input[t]
-      const dzaDotInput = Calc.instance((calc) => calc.dot(dza, input[t]));
-      const dWax = layer.dWax.clone();
-      layer.dWax.replace(Calc.instance((calc) => calc.add(dWax, dzaDotInput)));
+        const dba = layer.dba.clone();
+        layer.dba.replace(add(dba, dtanh));
 
-      // dba += dza
-      const dba = layer.dba.clone();
-      layer.dba.replace(Calc.instance((calc) => calc.add(dba, dza)));
+        const r = dot(transpose(layer.Waa), dtanh);
+        dANext.replace(r)
 
-      // dANext = transpose(Waa) * dza
-      const WaaT = Calc.instance((calc) => calc.transpose(layer.Waa));
-      dANext.replace(Calc.instance((calc) => calc.dot(WaaT, dza)));
-
-      result.push(dANext.clone());
-
-      // Gradient clipping: clip values between -5 and 5
-      layer.dWax.replace(Calc.instance((calc) => calc.setMax(layer.dWax, 5)));
-      layer.dWax.replace(Calc.instance((calc) => calc.setMin(layer.dWax, -5)));
+        result.push(r);
+      }
       
-      layer.dWya.replace(Calc.instance((calc) => calc.setMax(layer.dWya, 5)));
-      layer.dWya.replace(Calc.instance((calc) => calc.setMin(layer.dWya, -5)));
-      
-      layer.dWaa.replace(Calc.instance((calc) => calc.setMax(layer.dWaa, 5)));
-      layer.dWaa.replace(Calc.instance((calc) => calc.setMin(layer.dWaa, -5)));
-      
-      layer.dba.replace(Calc.instance((calc) => calc.setMax(layer.dba, 5)));
-      layer.dba.replace(Calc.instance((calc) => calc.setMin(layer.dba, -5)));
-      
-      layer.dby.replace(Calc.instance((calc) => calc.setMax(layer.dby, 5)));
-      layer.dby.replace(Calc.instance((calc) => calc.setMin(layer.dby, -5)));
-    }
+      layer.dWax.replace(setMax(setMin(layer.dWax, -5), 5));
+      layer.dWya.replace(setMax(setMin(layer.dWya, -5), 5));
+      layer.dWaa.replace(setMax(setMin(layer.dWaa, -5), 5));
+      layer.dba.replace(setMax(setMin(layer.dba, -5), 5));
+      layer.dby.replace(setMax(setMin(layer.dby, -5), 5));
+    })
 
     return result;
   }

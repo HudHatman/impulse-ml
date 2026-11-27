@@ -20,7 +20,7 @@ extern "C" {
     void algebra_multiply(MEMORY * inputs, MEMORY * outputs);
     void algebra_multiply_number(MEMORY * inputs, MEMORY * outputs);
     void algebra_subtract(MEMORY * inputs, MEMORY * outputs);
-    void algebra_minus_one(MEMORY * inputs, MEMORY * outputs);
+    void algebra_one_minus(MEMORY * inputs, MEMORY * outputs);
     void algebra_max_coeff(MEMORY * inputs, MEMORY * outputs);
     void algebra_conjugate(MEMORY * inputs, MEMORY * outputs);
     void algebra_divide_number(MEMORY * inputs, MEMORY * outputs);
