@@ -2521,21 +2521,29 @@ var RNNLayer = /*#__PURE__*/function (_AbstractLayer) {
   return _createClass(RNNLayer, [{
     key: "configure",
     value: function configure() {
+      var _this2 = this;
       this.Wax.resize(this.getHeight(), this.getWidth());
-      this.dWax.resize(this.getHeight(), this.getWidth()).setZeros();
-      this.Wax.setRandom(Math.sqrt(2 / this.getHeight()));
+      this.dWax.resize(this.getHeight(), this.getWidth());
       this.Waa.resize(this.getHeight(), this.getHeight());
-      this.dWaa.resize(this.getHeight(), this.getHeight()).setZeros();
-      this.Waa.setRandom(Math.sqrt(2 / this.getHeight()));
+      this.dWaa.resize(this.getHeight(), this.getHeight());
       this.Wya.resize(this.getWidth(), this.getHeight());
-      this.dWya.resize(this.getWidth(), this.getHeight()).setZeros();
-      this.Wya.setRandom(Math.sqrt(2 / this.getHeight()));
+      this.dWya.resize(this.getWidth(), this.getHeight());
       this.ba.resize(this.getHeight(), 1);
-      this.dba.resize(this.getHeight(), 1).setZeros();
-      this.ba.setZeros();
+      this.dba.resize(this.getHeight(), 1);
       this.by.resize(this.getWidth(), 1);
-      this.dby.resize(this.getWidth(), 1).setZeros();
-      this.by.setZeros();
+      this.dby.resize(this.getWidth(), 1);
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref) {
+        var setZeros = _ref.setZeros,
+          setRandom = _ref.setRandom;
+        setZeros(_this2.dWax);
+        setRandom(_this2.Wax, Math.sqrt(2 / _this2.getHeight()));
+        setRandom(_this2.Waa, Math.sqrt(2 / _this2.getHeight()));
+        setRandom(_this2.Wya, Math.sqrt(2 / _this2.getHeight()));
+        setZeros(_this2.ba);
+        setZeros(_this2.by);
+        setZeros(_this2.dba);
+        setZeros(_this2.dby);
+      });
     }
   }, {
     key: "is1D",
@@ -2555,6 +2563,7 @@ var RNNLayer = /*#__PURE__*/function (_AbstractLayer) {
   }, {
     key: "forward",
     value: function forward(input) {
+      var _this3 = this;
       this.aCache.forEach(function (c) {
         c.destroy();
       });
@@ -2563,19 +2572,32 @@ var RNNLayer = /*#__PURE__*/function (_AbstractLayer) {
         c.destroy();
       });
       this.yCache = [];
-      this.aCache[0] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(this.getHeight(), 1).allocate().setZeros();
-      for (var row = 0, aCacheIndex = 1; row < input.length; row++, aCacheIndex++) {
-        var z = this.Waa.dot(this.aCache[aCacheIndex - 1]).add(this.Wax.dot(input[row].transpose())).add(this.ba);
-        this.aCache[aCacheIndex] = z.tanh();
-        var z_y = this.Wya.dot(this.aCache[aCacheIndex]).add(this.by);
-        this.yCache[row] = z_y.softmax();
-      }
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref2) {
+        var setZeros = _ref2.setZeros,
+          dot = _ref2.dot,
+          transpose = _ref2.transpose,
+          add = _ref2.add,
+          tanh = _ref2.tanh,
+          softmax = _ref2.softmax;
+        _this3.aCache[0] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(_this3.getHeight(), 1).allocate();
+        setZeros(_this3.aCache[0]);
+        for (var row = 0, aCacheIndex = 1; row < input.length; row++, aCacheIndex++) {
+          var z = add(dot(_this3.Waa, _this3.aCache[aCacheIndex - 1]), add(dot(_this3.Wax, transpose(input[row])), _this3.ba));
+          _this3.aCache[aCacheIndex] = tanh(z);
+          var z_y = add(dot(_this3.Wya, _this3.aCache[aCacheIndex]), _this3.by);
+          _this3.yCache[row] = softmax(z_y);
+        }
+      });
       return this.yCache;
     }
   }, {
     key: "activation",
     value: function activation(m) {
-      return m.tanh();
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref3) {
+        var tanh = _ref3.tanh;
+        m = tanh(m);
+      });
+      return m;
     }
   }, {
     key: "getType",

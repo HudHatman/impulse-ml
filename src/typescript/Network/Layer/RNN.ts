@@ -1,4 +1,4 @@
-import { CalcMatrix2D, CalcScalar } from "../../Math";
+import { Calc, CalcMatrix2D, CalcScalar } from "../../Math";
 import { Dimension, Layers, LayerType } from "../../types";
 import { AbstractLayer } from "./AbstractLayer";
 
@@ -34,24 +34,31 @@ class RNNLayer extends AbstractLayer {
 
   configure(): void {
     this.Wax.resize(this.getHeight(), this.getWidth());
-    this.dWax.resize(this.getHeight(), this.getWidth()).setZeros();
-    this.Wax.setRandom(Math.sqrt(2 / this.getHeight()));
+    this.dWax.resize(this.getHeight(), this.getWidth());
 
     this.Waa.resize(this.getHeight(), this.getHeight());
-    this.dWaa.resize(this.getHeight(), this.getHeight()).setZeros();
-    this.Waa.setRandom(Math.sqrt(2 / this.getHeight()));
+    this.dWaa.resize(this.getHeight(), this.getHeight());
 
     this.Wya.resize(this.getWidth(), this.getHeight());
-    this.dWya.resize(this.getWidth(), this.getHeight()).setZeros();
-    this.Wya.setRandom(Math.sqrt(2 / this.getHeight()));
+    this.dWya.resize(this.getWidth(), this.getHeight());
 
     this.ba.resize(this.getHeight(), 1);
-    this.dba.resize(this.getHeight(), 1).setZeros();
-    this.ba.setZeros();
+    this.dba.resize(this.getHeight(), 1);
 
     this.by.resize(this.getWidth(), 1);
-    this.dby.resize(this.getWidth(), 1).setZeros();
-    this.by.setZeros();
+    this.dby.resize(this.getWidth(), 1);
+
+    Calc.instance(({ setZeros, setRandom }) => {
+      setZeros(this.dWax);
+      setRandom(this.Wax, Math.sqrt(2 / this.getHeight()));
+      setRandom(this.Waa, Math.sqrt(2 / this.getHeight()));
+      setRandom(this.Wya, Math.sqrt(2 / this.getHeight()));
+
+      setZeros(this.ba);
+      setZeros(this.by);
+      setZeros(this.dba);
+      setZeros(this.dby);
+    });
   }
 
   is1D(): boolean {
@@ -77,21 +84,29 @@ class RNNLayer extends AbstractLayer {
     });
     this.yCache = [];
 
-    this.aCache[0] = new CalcMatrix2D(this.getHeight(), 1).allocate().setZeros();
+    Calc.instance(({ setZeros, dot, transpose, add, tanh, softmax }) => {
+      this.aCache[0] = new CalcMatrix2D(this.getHeight(), 1).allocate();
 
-    for (let row = 0, aCacheIndex = 1; row < input.length; row++, aCacheIndex++) {
-      const z = this.Waa.dot(this.aCache[aCacheIndex - 1]).add(this.Wax.dot(input[row].transpose())).add(this.ba);
-      this.aCache[aCacheIndex] = z.tanh();
+      setZeros(this.aCache[0]);
 
-      const z_y = this.Wya.dot(this.aCache[aCacheIndex]).add(this.by);
-      this.yCache[row] = z_y.softmax();
-    }
+      for (let row = 0, aCacheIndex = 1; row < input.length; row++, aCacheIndex++) {
+        const z = add(dot(this.Waa, this.aCache[aCacheIndex - 1]), add(dot(this.Wax, transpose(input[row])), this.ba));
+        this.aCache[aCacheIndex] = tanh(z);
+
+        const z_y = add(dot(this.Wya, this.aCache[aCacheIndex]), this.by);
+        this.yCache[row] = softmax(z_y);
+      }
+    });
 
     return this.yCache;
   }
 
   activation(m: CalcMatrix2D): CalcMatrix2D {
-    return m.tanh();
+    Calc.instance(({ tanh }) => {
+      m = tanh(m);
+    });
+
+    return m;
   }
 
   getType(): LayerType {
