@@ -3094,7 +3094,7 @@ var NetworkRNN = /*#__PURE__*/function (_AbstractNetwork) {
       });
       var a = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(this.layers[0].Waa.dims()[0], 1).allocate();
       a = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (calc) {
-        return calc.setRandom(a);
+        return calc.setRandom(a, 1.0);
       });
       var count = 0;
       var generated = "";
@@ -3103,13 +3103,13 @@ var NetworkRNN = /*#__PURE__*/function (_AbstractNetwork) {
           var dot = _ref.dot,
             add = _ref.add,
             tanh = _ref.tanh,
-            transpose = _ref.transpose,
+            maxCoeff = _ref.maxCoeff,
             softmax = _ref.softmax;
           var z = add(add(dot(_this.layers[0].Waa, a), dot(_this.layers[0].Wax, x)), _this.layers[0].ba);
           a = tanh(z);
           var z_y = add(dot(_this.layers[0].Wya, a), _this.layers[0].by);
           var p = softmax(z_y);
-          var _char = inputDataset.getChars()[p.maxCoeff().get()[0]];
+          var _char = inputDataset.getChars()[maxCoeff(p).get()[0]];
           generated += _char;
           count += 1;
         });

@@ -146,7 +146,7 @@ export class Calc {
       },
       subtract(m: CalcMatrix2D, num: CalcMatrix2D | number) {
         const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
-        
+
         if (typeof num === "number") {
           const _num = new CalcScalar().allocate().set([num]);
           new Calc().exec("algebra", "algebra_subtract", false)([m, _num, result]);
@@ -156,7 +156,7 @@ export class Calc {
           }
           new Calc().exec("algebra", "algebra_subtract", false)([m, num, result]);
         }
-        
+
         return result;
       },
       multiply: (m: CalcMatrix2D, n: CalcMatrix2D | number) => {
@@ -212,20 +212,12 @@ export class Calc {
       },
       row(m: CalcMatrix2D, index: number): CalcMatrix2D {
         const result = new CalcMatrix2D(1, m.cols()).allocate();
-        new Calc().exec(
-          "matrix",
-          "matrix_row",
-          false,
-        )([m, new CalcScalar().allocate().set([index]), result]);
+        new Calc().exec("matrix", "matrix_row", false)([m, new CalcScalar().allocate().set([index]), result]);
         return result;
       },
       col(m: CalcMatrix2D, index: number): CalcMatrix2D {
         const result = new CalcMatrix2D(m.rows(), 1).allocate();
-        new Calc().exec(
-          "matrix",
-          "matrix_col",
-          false,
-        )([m, new CalcScalar().allocate().set([index]), result]);
+        new Calc().exec("matrix", "matrix_col", false)([m, new CalcScalar().allocate().set([index]), result]);
         return result;
       },
       maxCoeff: (m: CalcMatrix2D) => {

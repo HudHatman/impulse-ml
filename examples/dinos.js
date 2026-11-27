@@ -60,11 +60,11 @@ DatasetVocabularyBuilder.fromSource(
 
       // Update weights using Calc.instance for GPU operations
       Calc.instance(({ multiply, subtract }) => {
-        layer.Wax.replace(subtract(layer.Wax, multiply(layer.dWax, learningRate)));
-        layer.Waa.replace(subtract(layer.Waa, multiply(layer.dWaa, learningRate)));
-        layer.Wya.replace(subtract(layer.Wya, multiply(layer.dWya, learningRate)));
-        layer.ba.replace(subtract(layer.ba, multiply(layer.dba, learningRate)));
-        layer.by.replace(subtract(layer.by, multiply(layer.dby, learningRate)));
+        layer.Wax = subtract(layer.Wax, multiply(layer.dWax, learningRate));
+        layer.Waa = subtract(layer.Waa, multiply(layer.dWaa, learningRate));
+        layer.Wya = subtract(layer.Wya, multiply(layer.dWya, learningRate));
+        layer.ba = subtract(layer.ba, multiply(layer.dba, learningRate));
+        layer.by = subtract(layer.by, multiply(layer.dby, learningRate));
       });
 
       if (j % 50 === 0) {

@@ -32,20 +32,20 @@ class NetworkRNN extends AbstractNetwork {
     x = Calc.instance((calc) => calc.setZeros(x));
 
     let a = new CalcMatrix2D(this.layers[0].Waa.dims()[0], 1).allocate();
-    a = Calc.instance((calc) => calc.setRandom(a));
+    a = Calc.instance((calc) => calc.setRandom(a, 1.0));
 
     let count = 0;
     let generated = "";
 
     while (count < maxSize) {
-      Calc.instance(({dot, add, tanh, transpose, softmax}) => {
+      Calc.instance(({dot, add, tanh, maxCoeff, softmax}) => {
         const z = add(add(dot(this.layers[0].Waa, a), dot(this.layers[0].Wax, x)), this.layers[0].ba);
         a = tanh(z);
        
         const z_y = add(dot(this.layers[0].Wya, a), this.layers[0].by);
         const p = softmax(z_y);
 
-        const char = inputDataset.getChars()[p.maxCoeff().get()[0]];
+        const char = inputDataset.getChars()[maxCoeff(p).get()[0]];
         generated += char;
 
         count += 1;
