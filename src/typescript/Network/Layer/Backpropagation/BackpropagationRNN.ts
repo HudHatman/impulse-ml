@@ -23,13 +23,16 @@ export class BackpropagationRNN extends AbstractBackPropagation {
       setZeros(layer.dby);
       
       for (let t = input.length - 1; t >= 0; --t) {
-        const dy = subtract(layer.yCache[t], input[t]);
+        const target = sigma && sigma[t] ? sigma[t] : input[t];
+        const dy = subtract(layer.yCache[t], target);
+
         const dWya = layer.dWya.clone();
         layer.dWya.replace(add(dWya, dot(dy, transpose(layer.aCache[t + 1]))));
 
         const dby = layer.dby.clone();
         layer.dby.replace(add(dby, dy));
-        const da = add(dot(transpose(layer.Wya), dy), dANext)
+
+        const da = add(dot(transpose(layer.Wya), dy), dANext);
 
         const aSquared = multiply(layer.aCache[t + 1], layer.aCache[t + 1]);
         const oneMinusASquared = oneMinus(aSquared);
@@ -44,10 +47,10 @@ export class BackpropagationRNN extends AbstractBackPropagation {
         const dba = layer.dba.clone();
         layer.dba.replace(add(dba, dtanh));
 
-        const r = dot(transpose(layer.Waa), dtanh);
-        dANext.replace(r)
+        result[t] = dot(transpose(layer.Wax), dtanh);
 
-        result.push(r);
+        const daPrev = dot(transpose(layer.Waa), dtanh);
+        dANext.replace(daPrev);
       }
       
       layer.dWax.replace(setMax(setMin(layer.dWax, -5), 5));

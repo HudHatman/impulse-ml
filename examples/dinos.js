@@ -46,8 +46,8 @@ DatasetVocabularyBuilder.fromSource(
   });
   const network = builder.getNetwork();
   const iterations = 10;
-  const learningRate = 0.001;
-  const data = inputDataset.buildData(40, 10);
+  const learningRate = 0.005;
+  const data = inputDataset.buildData(40, 5);
   console.log("Data built.");
 
   for (let i = 0; i < iterations; i++) {

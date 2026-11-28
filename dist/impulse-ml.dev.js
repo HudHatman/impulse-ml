@@ -2365,7 +2365,8 @@ var BackpropagationRNN = /*#__PURE__*/function (_AbstractBackPropagat) {
         setZeros(layer.dba);
         setZeros(layer.dby);
         for (var t = input.length - 1; t >= 0; --t) {
-          var dy = subtract(layer.yCache[t], input[t]);
+          var target = sigma && sigma[t] ? sigma[t] : input[t];
+          var dy = subtract(layer.yCache[t], target);
           var dWya = layer.dWya.clone();
           layer.dWya.replace(add(dWya, dot(dy, transpose(layer.aCache[t + 1]))));
           var dby = layer.dby.clone();
@@ -2380,9 +2381,9 @@ var BackpropagationRNN = /*#__PURE__*/function (_AbstractBackPropagat) {
           layer.dWax.replace(add(dWax, dot(dtanh, transpose(input[t]))));
           var dba = layer.dba.clone();
           layer.dba.replace(add(dba, dtanh));
-          var r = dot(transpose(layer.Waa), dtanh);
-          dANext.replace(r);
-          result.push(r);
+          result[t] = dot(transpose(layer.Wax), dtanh);
+          var daPrev = dot(transpose(layer.Waa), dtanh);
+          dANext.replace(daPrev);
         }
         layer.dWax.replace(setMax(setMin(layer.dWax, -5), 5));
         layer.dWya.replace(setMax(setMin(layer.dWya, -5), 5));
