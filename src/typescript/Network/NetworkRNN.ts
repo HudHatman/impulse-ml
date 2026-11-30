@@ -18,42 +18,93 @@ class NetworkRNN extends AbstractNetwork {
 
   backward(X: Array<CalcMatrix2D>, sigma: Array<CalcMatrix2D>, regularization = 0): void {
     const m = 1;
-    let currentSigma = sigma;
+    let currentSigma: Array<CalcMatrix2D> = sigma;
 
     for (let i = this.layers.length - 1; i >= 0; i -= 1) {
       const layer = this.layers[i];
       const isLastLayer = i === this.layers.length - 1;
-      currentSigma = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer);
+      const next = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer) as Array<CalcMatrix2D>;
+      if (currentSigma !== sigma) {
+        currentSigma.forEach((matrix) => matrix.destroy());
+      }
+      currentSigma = next;
+    }
+
+    if (currentSigma !== sigma) {
+      currentSigma.forEach((matrix) => matrix.destroy());
     }
   }
 
   sample(inputDataset: DatasetVocabulary, maxSize = 50) {
-    let x = new CalcMatrix2D(inputDataset.getCharsLength(), 1).allocate();
-    x = Calc.instance((calc) => calc.setZeros(x));
+    const layer = this.layers[0] as RNNLayer;
+    const chars = inputDataset.getChars();
+    const vocabSize = inputDataset.getCharsLength();
+    const newlineIndex = chars.indexOf("\n");
 
-    let a = new CalcMatrix2D(this.layers[0].Waa.dims()[0], 1).allocate();
-    a = Calc.instance((calc) => calc.setRandom(a, 1.0));
+    let x = new CalcMatrix2D(vocabSize, 1).allocate();
+    const start = new Array(vocabSize).fill(0);
+    if (newlineIndex >= 0) {
+      start[newlineIndex] = 1;
+    }
+    x.set(start);
 
-    let count = 0;
+    let a = new CalcMatrix2D(layer.Waa.rows(), 1).allocate();
+    a = Calc.instance((calc) => calc.setZeros(a));
+
     let generated = "";
 
-    while (count < maxSize) {
-      Calc.instance(({dot, add, tanh, maxCoeff, softmax}) => {
-        const z = add(add(dot(this.layers[0].Waa, a), dot(this.layers[0].Wax, x)), this.layers[0].ba);
+    for (let count = 0; count < maxSize; count++) {
+      const probabilities = Calc.instance(({ dot, add, tanh, softmax }) => {
+        const recurrent = dot(layer.Waa, a);
+        const current = dot(layer.Wax, x);
+        const summed = add(recurrent, current);
+        const z = add(summed, layer.ba);
+
         a = tanh(z);
-       
-        const z_y = add(dot(this.layers[0].Wya, a), this.layers[0].by);
-        const p = softmax(z_y);
 
-        const char = inputDataset.getChars()[maxCoeff(p).get()[0]];
-        generated += char;
+        const projected = dot(layer.Wya, a);
+        const logits = add(projected, layer.by);
+        const distribution = softmax(logits);
+        const values = Array.from(distribution.get());
+        return values;
+      });
 
-        count += 1;
-      })
-      
+      const index = this.chooseIndex(probabilities);
+      const char = chars[index];
+      if (char === "\n") {
+        break;
+      }
+      generated += char;
+
+      const next = new Array(vocabSize).fill(0);
+      next[index] = 1;
+      x.set(next);
     }
 
     return generated;
+  }
+
+  private chooseIndex(probabilities: ArrayLike<number>): number {
+    let total = 0;
+    for (let i = 0; i < probabilities.length; i++) {
+      if (probabilities[i] > 0) {
+        total += probabilities[i];
+      }
+    }
+    if (total <= 0) {
+      return 0;
+    }
+
+    let remaining = Math.random() * total;
+    for (let i = 0; i < probabilities.length; i++) {
+      if (probabilities[i] > 0) {
+        remaining -= probabilities[i];
+        if (remaining <= 0) {
+          return i;
+        }
+      }
+    }
+    return probabilities.length - 1;
   }
 
   save(path: string): Promise<string> {

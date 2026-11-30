@@ -42,6 +42,23 @@ export class DatasetVocabulary {
     return X;
   }
 
+  // One pair per line. input is "\n" + name, target is name + "\n", so each step predicts the next character.
+  buildNameExamples(): Array<{ input: Array<CalcMatrix2D>; target: Array<CalcMatrix2D> }> {
+    const newline = this.getCharIndices()["\n"];
+    if (newline === undefined) {
+      throw new Error("RNN name examples require a newline character in the vocabulary.");
+    }
+
+    return this.data
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+      .map((name) => ({
+        input: this._createExampleMatrix("\n" + name),
+        target: this._createExampleMatrix(name + "\n"),
+      }));
+  }
+
   vectorization(X: string[], Y: string[], nx: number = 40): [CalcMatrix2D[], CalcMatrix2D] {
     const m = X.length;
     const x = new Array(m);

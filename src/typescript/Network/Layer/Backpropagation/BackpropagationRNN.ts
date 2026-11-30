@@ -1,6 +1,5 @@
 import { AbstractBackPropagation } from "./AbstractBackpropagation";
 import { CalcMatrix2D, Calc } from "../../../Math";
-import { Layers } from "../../../types";
 import { RNNLayer } from "../RNN";
 
 export class BackpropagationRNN extends AbstractBackPropagation {
@@ -12,53 +11,74 @@ export class BackpropagationRNN extends AbstractBackPropagation {
     isLastLayer: boolean,
   ): Array<CalcMatrix2D> {
     const result: Array<CalcMatrix2D> = [];
-    let dANext = new CalcMatrix2D(layer.aCache[0].rows(), layer.aCache[0].cols()).allocate();
+    const dANext = new CalcMatrix2D(layer.aCache[0].rows(), layer.aCache[0].cols()).allocate();
 
-    Calc.instance(({ setZeros, add, dot, transpose, subtract, multiply, setMax, setMin, oneMinus, }) => {
+    Calc.instance(({ setZeros, add, dot, transpose, subtract, multiply, setMax, setMin, oneMinus }) => {
+      const clip = (gradient: CalcMatrix2D) => {
+        const lowerBounded = setMin(gradient, -5);
+        const clipped = setMax(lowerBounded, 5);
+        lowerBounded.destroy();
+        gradient.replace(clipped);
+      };
+
       setZeros(dANext);
       setZeros(layer.dWax);
       setZeros(layer.dWaa);
       setZeros(layer.dWya);
       setZeros(layer.dba);
       setZeros(layer.dby);
-      
+
       for (let t = input.length - 1; t >= 0; --t) {
-        const target = sigma && sigma[t] ? sigma[t] : input[t];
-        const dy = subtract(layer.yCache[t], target);
+        if (!sigma || sigma[t] == null) {
+          throw new Error(`RNN backward is missing a target at timestep ${t}.`);
+        }
 
-        const dWya = layer.dWya.clone();
-        layer.dWya.replace(add(dWya, dot(dy, transpose(layer.aCache[t + 1]))));
+        // Softmax + cross-entropy: dL/dz_y = y_hat - y.
+        const dy = subtract(layer.yCache[t], sigma[t]);
 
-        const dby = layer.dby.clone();
-        layer.dby.replace(add(dby, dy));
+        const aT = transpose(layer.aCache[t + 1]);
+        const dWyaInc = dot(dy, aT);
+        const dWyaNext = add(layer.dWya, dWyaInc);
+        layer.dWya.replace(dWyaNext);
 
-        const da = add(dot(transpose(layer.Wya), dy), dANext);
+        const dbyNext = add(layer.dby, dy);
+        layer.dby.replace(dbyNext);
+
+        const wyaT = transpose(layer.Wya);
+        const fromOutput = dot(wyaT, dy);
+        const da = add(fromOutput, dANext);
 
         const aSquared = multiply(layer.aCache[t + 1], layer.aCache[t + 1]);
         const oneMinusASquared = oneMinus(aSquared);
         const dtanh = multiply(da, oneMinusASquared);
 
-        const dWaa = layer.dWaa.clone();
-        layer.dWaa.replace(add(dWaa, dot(dtanh, transpose(layer.aCache[t]))));
+        const aPrevT = transpose(layer.aCache[t]);
+        const dWaaInc = dot(dtanh, aPrevT);
+        const dWaaNext = add(layer.dWaa, dWaaInc);
+        layer.dWaa.replace(dWaaNext);
 
-        const dWax = layer.dWax.clone();
-        layer.dWax.replace(add(dWax, dot(dtanh, transpose(input[t]))));
+        const xT = transpose(input[t]);
+        const dWaxInc = dot(dtanh, xT);
+        const dWaxNext = add(layer.dWax, dWaxInc);
+        layer.dWax.replace(dWaxNext);
 
-        const dba = layer.dba.clone();
-        layer.dba.replace(add(dba, dtanh));
+        const dbaNext = add(layer.dba, dtanh);
+        layer.dba.replace(dbaNext);
 
-        result[t] = dot(transpose(layer.Wax), dtanh);
+        const waxT = transpose(layer.Wax);
+        result[t] = dot(waxT, dtanh);
 
-        const daPrev = dot(transpose(layer.Waa), dtanh);
+        const waaT = transpose(layer.Waa);
+        const daPrev = dot(waaT, dtanh);
         dANext.replace(daPrev);
       }
-      
-      layer.dWax.replace(setMax(setMin(layer.dWax, -5), 5));
-      layer.dWya.replace(setMax(setMin(layer.dWya, -5), 5));
-      layer.dWaa.replace(setMax(setMin(layer.dWaa, -5), 5));
-      layer.dba.replace(setMax(setMin(layer.dba, -5), 5));
-      layer.dby.replace(setMax(setMin(layer.dby, -5), 5));
-    })
+
+      clip(layer.dWax);
+      clip(layer.dWya);
+      clip(layer.dWaa);
+      clip(layer.dba);
+      clip(layer.dby);
+    });
 
     return result;
   }

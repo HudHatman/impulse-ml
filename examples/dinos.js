@@ -7,9 +7,6 @@ const {
   DatasetBuilder: { DatasetVocabularyBuilder },
   DatasetBuilderSource: { DatasetVocabularyBuilderSourceTextFile },
   DatasetModifier: { MinMaxScalingDatasetModifier, MissingDataScalingDatasetModifier, ShuffleDatasetModifier },
-  Math: {
-    Calc
-  },
 } = require("../dist/impulse-ml.dev.js");
 const path = require("path");
 
@@ -46,37 +43,51 @@ DatasetVocabularyBuilder.fromSource(
   });
   const network = builder.getNetwork();
   const iterations = 10;
-  const learningRate = 0.005;
-  const data = inputDataset.buildData(40, 5);
-  console.log("Data built.");
+  const learningRate = 0.001;
+  const examples = inputDataset.buildNameExamples();
+  console.log(`Data built. ${examples.length} names.`);
+
+  const crossEntropy = (outputs, targets) => {
+    let loss = 0;
+    for (let t = 0; t < outputs.length; t++) {
+      const prediction = outputs[t].get();
+      const target = targets[t].get();
+      for (let i = 0; i < prediction.length; i++) {
+        if (target[i] > 0.5) {
+          loss -= Math.log(Math.max(prediction[i], 1e-12));
+        }
+      }
+    }
+    return loss / outputs.length;
+  };
 
   for (let i = 0; i < iterations; i++) {
     console.log(`Iteration: ${i}`);
-    for (let j = 0; j < data.length - 1; j++) {
-      network.forward(data[j]);
-      network.backward(data[j], data[j + 1]);
+    for (let n = examples.length - 1; n > 0; n--) {
+      const swap = Math.floor(Math.random() * (n + 1));
+      const tmp = examples[n];
+      examples[n] = examples[swap];
+      examples[swap] = tmp;
+    }
 
-      const layer = network.getLayers()[0];
-
-      // Update weights using Calc.instance for GPU operations
-      Calc.instance(({ multiply, subtract }) => {
-        layer.Wax = subtract(layer.Wax, multiply(layer.dWax, learningRate));
-        layer.Waa = subtract(layer.Waa, multiply(layer.dWaa, learningRate));
-        layer.Wya = subtract(layer.Wya, multiply(layer.dWya, learningRate));
-        layer.ba = subtract(layer.ba, multiply(layer.dba, learningRate));
-        layer.by = subtract(layer.by, multiply(layer.dby, learningRate));
-      });
+    let smoothLoss = null;
+    for (let j = 0; j < examples.length; j++) {
+      const { input, target } = examples[j];
+      const output = network.forward(input);
+      const loss = crossEntropy(output, target);
+      smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
+      network.backward(input, target);
+      network.getLayers()[0].applyGradients(learningRate);
 
       if (j % 50 === 0) {
-        console.log(`SAMPLE at iteration ${j}: ${network.sample(inputDataset).replace(/\n/g, "")}\n---END SAMPLE.`);
+        console.log(
+          `step ${j} loss ${smoothLoss.toFixed(3)} SAMPLE: ${network.sample(inputDataset)}\n---END SAMPLE.`,
+        );
       }
     }
     console.log(network.sample(inputDataset));
     network.save("dinos.json");
   }
-
-  const o = network.forward(inputDataset.getExamples()[0]);
-  network.backward(inputDataset.getExamples()[0]);
 
   console.log(network.sample(inputDataset));
 

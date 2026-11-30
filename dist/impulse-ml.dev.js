@@ -439,10 +439,31 @@ var DatasetVocabulary = /*#__PURE__*/function () {
       }
       return X;
     }
+
+    // One pair per line. input is "\n" + name, target is name + "\n", so each step predicts the next character.
+  }, {
+    key: "buildNameExamples",
+    value: function buildNameExamples() {
+      var _this = this;
+      var newline = this.getCharIndices()["\n"];
+      if (newline === undefined) {
+        throw new Error("RNN name examples require a newline character in the vocabulary.");
+      }
+      return this.data.split("\n").map(function (line) {
+        return line.trim();
+      }).filter(function (line) {
+        return line.length > 0;
+      }).map(function (name) {
+        return {
+          input: _this._createExampleMatrix("\n" + name),
+          target: _this._createExampleMatrix(name + "\n")
+        };
+      });
+    }
   }, {
     key: "vectorization",
     value: function vectorization(X, Y) {
-      var _this = this;
+      var _this2 = this;
       var nx = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : 40;
       var m = X.length;
       var x = new Array(m);
@@ -451,7 +472,7 @@ var DatasetVocabulary = /*#__PURE__*/function () {
       var xIndex = 0;
       var rowIndex = 0;
       X.forEach(function (sentence, _m) {
-        x[_m] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(sentence.length, _this.chars.length).setZeros();
+        x[_m] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(sentence.length, _this2.chars.length).setZeros();
         sentence.split("").forEach(function (_char2, t) {
           x[_m].data[t][chars[_char2]] = 1;
           rowIndex++;
@@ -470,20 +491,20 @@ var DatasetVocabulary = /*#__PURE__*/function () {
   }, {
     key: "_createExampleMatrix",
     value: function _createExampleMatrix(example) {
-      var _this2 = this;
+      var _this3 = this;
       var data = [];
       example.split("").forEach(function (ch, row) {
-        var newArr = new Array(_this2.chars.length).fill(0);
-        newArr[[_this2.getCharIndices()[ch]]] = 1;
+        var newArr = new Array(_this3.chars.length).fill(0);
+        newArr[[_this3.getCharIndices()[ch]]] = 1;
         // Create column vector (vocabSize, 1) instead of row vector (1, vocabSize)
-        data[row] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(_this2.chars.length, 1).allocate().set(newArr);
+        data[row] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(_this3.chars.length, 1).allocate().set(newArr);
       });
       return data;
     }
   }, {
     key: "getExamples",
     value: function getExamples() {
-      var _this3 = this;
+      var _this4 = this;
       if (this._examples.length > 0) {
         return this._examples;
       }
@@ -492,7 +513,7 @@ var DatasetVocabulary = /*#__PURE__*/function () {
       });
       var result = [];
       examples.forEach(function (example, index) {
-        result[index] = _this3._createExampleMatrix(example);
+        result[index] = _this4._createExampleMatrix(example);
       });
       return this._examples = result;
     }
@@ -2358,6 +2379,12 @@ var BackpropagationRNN = /*#__PURE__*/function (_AbstractBackPropagat) {
           setMax = _ref.setMax,
           setMin = _ref.setMin,
           oneMinus = _ref.oneMinus;
+        var clip = function clip(gradient) {
+          var lowerBounded = setMin(gradient, -5);
+          var clipped = setMax(lowerBounded, 5);
+          lowerBounded.destroy();
+          gradient.replace(clipped);
+        };
         setZeros(dANext);
         setZeros(layer.dWax);
         setZeros(layer.dWaa);
@@ -2365,31 +2392,45 @@ var BackpropagationRNN = /*#__PURE__*/function (_AbstractBackPropagat) {
         setZeros(layer.dba);
         setZeros(layer.dby);
         for (var t = input.length - 1; t >= 0; --t) {
-          var target = sigma && sigma[t] ? sigma[t] : input[t];
-          var dy = subtract(layer.yCache[t], target);
-          var dWya = layer.dWya.clone();
-          layer.dWya.replace(add(dWya, dot(dy, transpose(layer.aCache[t + 1]))));
-          var dby = layer.dby.clone();
-          layer.dby.replace(add(dby, dy));
-          var da = add(dot(transpose(layer.Wya), dy), dANext);
+          if (!sigma || sigma[t] == null) {
+            throw new Error("RNN backward is missing a target at timestep ".concat(t, "."));
+          }
+
+          // Softmax + cross-entropy: dL/dz_y = y_hat - y.
+          var dy = subtract(layer.yCache[t], sigma[t]);
+          var aT = transpose(layer.aCache[t + 1]);
+          var dWyaInc = dot(dy, aT);
+          var dWyaNext = add(layer.dWya, dWyaInc);
+          layer.dWya.replace(dWyaNext);
+          var dbyNext = add(layer.dby, dy);
+          layer.dby.replace(dbyNext);
+          var wyaT = transpose(layer.Wya);
+          var fromOutput = dot(wyaT, dy);
+          var da = add(fromOutput, dANext);
           var aSquared = multiply(layer.aCache[t + 1], layer.aCache[t + 1]);
           var oneMinusASquared = oneMinus(aSquared);
           var dtanh = multiply(da, oneMinusASquared);
-          var dWaa = layer.dWaa.clone();
-          layer.dWaa.replace(add(dWaa, dot(dtanh, transpose(layer.aCache[t]))));
-          var dWax = layer.dWax.clone();
-          layer.dWax.replace(add(dWax, dot(dtanh, transpose(input[t]))));
-          var dba = layer.dba.clone();
-          layer.dba.replace(add(dba, dtanh));
-          result[t] = dot(transpose(layer.Wax), dtanh);
-          var daPrev = dot(transpose(layer.Waa), dtanh);
+          var aPrevT = transpose(layer.aCache[t]);
+          var dWaaInc = dot(dtanh, aPrevT);
+          var dWaaNext = add(layer.dWaa, dWaaInc);
+          layer.dWaa.replace(dWaaNext);
+          var xT = transpose(input[t]);
+          var dWaxInc = dot(dtanh, xT);
+          var dWaxNext = add(layer.dWax, dWaxInc);
+          layer.dWax.replace(dWaxNext);
+          var dbaNext = add(layer.dba, dtanh);
+          layer.dba.replace(dbaNext);
+          var waxT = transpose(layer.Wax);
+          result[t] = dot(waxT, dtanh);
+          var waaT = transpose(layer.Waa);
+          var daPrev = dot(waaT, dtanh);
           dANext.replace(daPrev);
         }
-        layer.dWax.replace(setMax(setMin(layer.dWax, -5), 5));
-        layer.dWya.replace(setMax(setMin(layer.dWya, -5), 5));
-        layer.dWaa.replace(setMax(setMin(layer.dWaa, -5), 5));
-        layer.dba.replace(setMax(setMin(layer.dba, -5), 5));
-        layer.dby.replace(setMax(setMin(layer.dby, -5), 5));
+        clip(layer.dWax);
+        clip(layer.dWya);
+        clip(layer.dWaa);
+        clip(layer.dba);
+        clip(layer.dby);
       });
       return result;
     }
@@ -2621,13 +2662,14 @@ var RNNLayer = /*#__PURE__*/function (_AbstractLayer) {
         _this3.aCache[0] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(_this3.getHeight(), 1).allocate();
         setZeros(_this3.aCache[0]);
         for (var row = 0, aCacheIndex = 1; row < input.length; row++, aCacheIndex++) {
-          var term1 = dot(_this3.Waa, _this3.aCache[aCacheIndex - 1]);
-          var term2 = dot(_this3.Wax, input[row]);
-          var term23 = add(term2, _this3.ba);
-          var z = add(term1, term23);
+          var recurrent = dot(_this3.Waa, _this3.aCache[aCacheIndex - 1]);
+          var current = dot(_this3.Wax, input[row]);
+          var biased = add(current, _this3.ba);
+          var z = add(recurrent, biased);
           _this3.aCache[aCacheIndex] = tanh(z);
-          var z_y = add(dot(_this3.Wya, _this3.aCache[aCacheIndex]), _this3.by);
-          _this3.yCache[row] = softmax(z_y);
+          var projected = dot(_this3.Wya, _this3.aCache[aCacheIndex]);
+          var logits = add(projected, _this3.by);
+          _this3.yCache[row] = softmax(logits);
         }
       });
       return this.yCache;
@@ -2681,6 +2723,26 @@ var RNNLayer = /*#__PURE__*/function (_AbstractLayer) {
     key: "penalty",
     value: function penalty() {
       return new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([0.0]);
+    }
+  }, {
+    key: "applyGradients",
+    value: function applyGradients(learningRate) {
+      var _this4 = this;
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref4) {
+        var multiply = _ref4.multiply,
+          subtract = _ref4.subtract;
+        var descend = function descend(parameter, gradient) {
+          var scaled = multiply(gradient, learningRate);
+          var updated = subtract(parameter, scaled);
+          scaled.destroy();
+          parameter.replace(updated);
+        };
+        descend(_this4.Wax, _this4.dWax);
+        descend(_this4.Waa, _this4.dWaa);
+        descend(_this4.Wya, _this4.dWya);
+        descend(_this4.ba, _this4.dba);
+        descend(_this4.by, _this4.dby);
+      });
     }
   }]);
 }(_AbstractLayer__WEBPACK_IMPORTED_MODULE_2__.AbstractLayer);
@@ -3081,41 +3143,90 @@ var NetworkRNN = /*#__PURE__*/function (_AbstractNetwork) {
       for (var i = this.layers.length - 1; i >= 0; i -= 1) {
         var layer = this.layers[i];
         var isLastLayer = i === this.layers.length - 1;
-        currentSigma = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer);
+        var next = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer);
+        if (currentSigma !== sigma) {
+          currentSigma.forEach(function (matrix) {
+            return matrix.destroy();
+          });
+        }
+        currentSigma = next;
+      }
+      if (currentSigma !== sigma) {
+        currentSigma.forEach(function (matrix) {
+          return matrix.destroy();
+        });
       }
     }
   }, {
     key: "sample",
     value: function sample(inputDataset) {
-      var _this = this;
       var maxSize = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 50;
-      var x = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(inputDataset.getCharsLength(), 1).allocate();
-      x = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (calc) {
-        return calc.setZeros(x);
-      });
-      var a = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(this.layers[0].Waa.dims()[0], 1).allocate();
+      var layer = this.layers[0];
+      var chars = inputDataset.getChars();
+      var vocabSize = inputDataset.getCharsLength();
+      var newlineIndex = chars.indexOf("\n");
+      var x = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(vocabSize, 1).allocate();
+      var start = new Array(vocabSize).fill(0);
+      if (newlineIndex >= 0) {
+        start[newlineIndex] = 1;
+      }
+      x.set(start);
+      var a = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(layer.Waa.rows(), 1).allocate();
       a = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (calc) {
-        return calc.setRandom(a, 1.0);
+        return calc.setZeros(a);
       });
-      var count = 0;
       var generated = "";
-      while (count < maxSize) {
-        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref) {
+      for (var count = 0; count < maxSize; count++) {
+        var probabilities = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref) {
           var dot = _ref.dot,
             add = _ref.add,
             tanh = _ref.tanh,
-            maxCoeff = _ref.maxCoeff,
             softmax = _ref.softmax;
-          var z = add(add(dot(_this.layers[0].Waa, a), dot(_this.layers[0].Wax, x)), _this.layers[0].ba);
+          var recurrent = dot(layer.Waa, a);
+          var current = dot(layer.Wax, x);
+          var summed = add(recurrent, current);
+          var z = add(summed, layer.ba);
           a = tanh(z);
-          var z_y = add(dot(_this.layers[0].Wya, a), _this.layers[0].by);
-          var p = softmax(z_y);
-          var _char = inputDataset.getChars()[maxCoeff(p).get()[0]];
-          generated += _char;
-          count += 1;
+          var projected = dot(layer.Wya, a);
+          var logits = add(projected, layer.by);
+          var distribution = softmax(logits);
+          var values = Array.from(distribution.get());
+          return values;
         });
+        var index = this.chooseIndex(probabilities);
+        var _char = chars[index];
+        if (_char === "\n") {
+          break;
+        }
+        generated += _char;
+        var next = new Array(vocabSize).fill(0);
+        next[index] = 1;
+        x.set(next);
       }
       return generated;
+    }
+  }, {
+    key: "chooseIndex",
+    value: function chooseIndex(probabilities) {
+      var total = 0;
+      for (var i = 0; i < probabilities.length; i++) {
+        if (probabilities[i] > 0) {
+          total += probabilities[i];
+        }
+      }
+      if (total <= 0) {
+        return 0;
+      }
+      var remaining = Math.random() * total;
+      for (var _i = 0; _i < probabilities.length; _i++) {
+        if (probabilities[_i] > 0) {
+          remaining -= probabilities[_i];
+          if (remaining <= 0) {
+            return _i;
+          }
+        }
+      }
+      return probabilities.length - 1;
     }
   }, {
     key: "save",

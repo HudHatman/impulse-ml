@@ -90,14 +90,16 @@ class RNNLayer extends AbstractLayer {
       setZeros(this.aCache[0]);
 
       for (let row = 0, aCacheIndex = 1; row < input.length; row++, aCacheIndex++) {
-        const term1 = dot(this.Waa, this.aCache[aCacheIndex - 1]);
-          const term2 = dot(this.Wax, input[row]);
-        const term23 = add(term2, this.ba);
-        const z = add(term1, term23);
+        const recurrent = dot(this.Waa, this.aCache[aCacheIndex - 1]);
+        const current = dot(this.Wax, input[row]);
+        const biased = add(current, this.ba);
+        const z = add(recurrent, biased);
 
         this.aCache[aCacheIndex] = tanh(z);
-        const z_y = add(dot(this.Wya, this.aCache[aCacheIndex]), this.by);
-        this.yCache[row] = softmax(z_y);
+
+        const projected = dot(this.Wya, this.aCache[aCacheIndex]);
+        const logits = add(projected, this.by);
+        this.yCache[row] = softmax(logits);
       }
     });
 
@@ -144,6 +146,23 @@ class RNNLayer extends AbstractLayer {
 
   penalty(): CalcScalar {
     return new CalcScalar().allocate().set([0.0]);
+  }
+
+  applyGradients(learningRate: number): void {
+    Calc.instance(({ multiply, subtract }) => {
+      const descend = (parameter: CalcMatrix2D, gradient: CalcMatrix2D) => {
+        const scaled = multiply(gradient, learningRate);
+        const updated = subtract(parameter, scaled);
+        scaled.destroy();
+        parameter.replace(updated);
+      };
+
+      descend(this.Wax, this.dWax);
+      descend(this.Waa, this.dWaa);
+      descend(this.Wya, this.dWya);
+      descend(this.ba, this.dba);
+      descend(this.by, this.dby);
+    });
   }
 }
 
