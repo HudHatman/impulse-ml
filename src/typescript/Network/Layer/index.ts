@@ -6,5 +6,6 @@ import { ReluLayer } from "./Relu";
 
 import { PurelinLayer } from "./Purelin";
 import { RNNLayer } from "./RNN";
+import { LSTMLayer } from "./LSTM";
 
-export { AbstractLayer, SoftmaxLayer, LogisticLayer, TanhLayer, ReluLayer, PurelinLayer, RNNLayer };
+export { AbstractLayer, SoftmaxLayer, LogisticLayer, TanhLayer, ReluLayer, PurelinLayer, RNNLayer, LSTMLayer };

@@ -17,7 +17,6 @@ export class BackpropagationRNN extends AbstractBackPropagation {
       const clip = (gradient: CalcMatrix2D) => {
         const lowerBounded = setMin(gradient, -5);
         const clipped = setMax(lowerBounded, 5);
-        lowerBounded.destroy();
         gradient.replace(clipped);
       };
 
@@ -32,8 +31,6 @@ export class BackpropagationRNN extends AbstractBackPropagation {
         if (!sigma || sigma[t] == null) {
           throw new Error(`RNN backward is missing a target at timestep ${t}.`);
         }
-
-        // Softmax + cross-entropy: dL/dz_y = y_hat - y.
         const dy = subtract(layer.yCache[t], sigma[t]);
 
         const aT = transpose(layer.aCache[t + 1]);

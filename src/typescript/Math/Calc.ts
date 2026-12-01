@@ -103,6 +103,12 @@ export class Calc {
 
         return result;
       },
+      logistic: (m: CalcMatrix2D) => {
+        const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
+        new Calc().exec("algebra", "algebra_logistic_forward_propagation", false)([m, result]);
+
+        return result;
+      },
       tanhDerivative: (m: CalcMatrix2D) => {
         const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
         new Calc().exec("algebra", "algebra_tanh_derivative", false)([m, result]);
