@@ -1,6 +1,4 @@
 import { AbstractNetworkBuilder } from "./AbstractNetworkBuilder";
-import { NetworkBuilder1D } from "./NetworkBuilder1D";
-import { NetworkBuilderRNN } from './NetworkBuilderRNN';
-import { NetworkBuilderLSTM } from "./NetworkBuilderLSTM";
+import { NetworkBuilder } from "./NetworkBuilder";
 
-export { AbstractNetworkBuilder, NetworkBuilder1D, NetworkBuilderRNN, NetworkBuilderLSTM };
+export { AbstractNetworkBuilder, NetworkBuilder };

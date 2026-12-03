@@ -33,30 +33,30 @@ export class DatasetVocabulary {
   }
 
   buildData(tx: number = 40, stride: number = 3) {
-    const X: Array<CalcMatrix2D> = [];
+    const X: Array<Array<CalcMatrix2D>> = [];
 
-    for (let i = 0; i < this.data.length - tx; i += stride) {
-      X.push(this._createExampleMatrix(this.data.substr(i, tx)));
-    }
+    this.loop(
+      (example) => {
+        X.push(example);
+      },
+      tx,
+      stride,
+    );
 
     return X;
   }
 
-  // One pair per line. input is "\n" + name, target is name + "\n", so each step predicts the next character.
-  buildNameExamples(): Array<{ input: Array<CalcMatrix2D>; target: Array<CalcMatrix2D> }> {
-    const newline = this.getCharIndices()["\n"];
-    if (newline === undefined) {
-      throw new Error("RNN name examples require a newline character in the vocabulary.");
+  // Same windows as buildData. The callback owns each example and destroys it after the step.
+  loop(step: (example: Array<CalcMatrix2D>) => void, tx: number = 40, stride: number = 3): void {
+    const starts: number[] = [];
+
+    for (let i = 0; i < this.data.length - tx; i += stride) {
+      starts.push(i);
     }
 
-    return this.data
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0)
-      .map((name) => ({
-        input: this._createExampleMatrix("\n" + name),
-        target: this._createExampleMatrix(name + "\n"),
-      }));
+    starts.forEach((start) => {
+      step(this._createExampleMatrix(this.data.substr(start, tx)));
+    });
   }
 
   vectorization(X: string[], Y: string[], nx: number = 40): [CalcMatrix2D[], CalcMatrix2D] {
@@ -88,11 +88,14 @@ export class DatasetVocabulary {
 
   protected _createExampleMatrix(example: string): Array<CalcMatrix2D> {
     const data: Array<CalcMatrix2D> = [];
+    const charIndices = this.getCharIndices() as { [char: string]: number };
+    const width = this.chars.length;
+
     example.split("").forEach((ch, row) => {
-      const newArr: Array<number> = new Array(this.chars.length).fill(0);
-      newArr[[this.getCharIndices()[ch]]] = 1;
+      const newArr: Array<number> = new Array(width).fill(0);
+      newArr[charIndices[ch]] = 1;
       // Create column vector (vocabSize, 1) instead of row vector (1, vocabSize)
-      data[row] = new CalcMatrix2D(this.chars.length, 1).allocate().set(newArr);
+      data[row] = new CalcMatrix2D(width, 1).allocate().set(newArr);
     });
     return data;
   }
@@ -112,8 +115,8 @@ export class DatasetVocabulary {
 
     examples.forEach((example, index) => {
       result[index] = this._createExampleMatrix(example);
-    })
+    });
 
-    return this._examples = result;
+    return (this._examples = result);
   }
 }

@@ -71,6 +71,10 @@ abstract class AbstractLayer {
   abstract derivative(delta: CalcMatrix2D): CalcMatrix2D;
 
   abstract penalty(): number;
+
+  abstract applyGradients(learningRate: number): void;
+
+  abstract build(weights: any): void;
 }
 
 export { AbstractLayer };

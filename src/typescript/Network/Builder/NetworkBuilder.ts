@@ -3,10 +3,9 @@ import { Dimension, Layers } from "../../types";
 import { Network } from "../index";
 import * as fs from "fs";
 import { LogisticLayer, LSTMLayer, ReluLayer, RNNLayer, SoftmaxLayer, TanhLayer } from "../Layer";
-import { CalcMatrix2D } from "../../Math";
 import { JSONLayerData } from "./types";
 
-class NetworkBuilder1D extends AbstractNetworkBuilder {
+class NetworkBuilder extends AbstractNetworkBuilder {
   configure(dimension: Dimension): void {
     this.dimensions = dimension;
     this.network = new Network(this.dimensions);
@@ -25,7 +24,7 @@ class NetworkBuilder1D extends AbstractNetworkBuilder {
         }
         const json = JSON.parse(data.toString());
 
-        const builder = new NetworkBuilder1D(json["dimensions"]);
+        const builder = new NetworkBuilder(json["dimensions"]);
 
         json["layers"].forEach((layerData: JSONLayerData) => {
           let layerClass = null;
@@ -62,4 +61,4 @@ class NetworkBuilder1D extends AbstractNetworkBuilder {
   }
 }
 
-export { NetworkBuilder1D };
+export { NetworkBuilder };

@@ -17,6 +17,7 @@ export class BackpropagationRNN extends AbstractBackPropagation {
       const clip = (gradient: CalcMatrix2D) => {
         const lowerBounded = setMin(gradient, -5);
         const clipped = setMax(lowerBounded, 5);
+        lowerBounded.destroy();
         gradient.replace(clipped);
       };
 

@@ -35,7 +35,7 @@ abstract class AbstractLayer1D extends AbstractLayer {
 
   configure(): void {
     this.W.resize(this.getHeight(), this.getWidth());
-    this.b.resize(this.getHeight(), 1)
+    this.b.resize(this.getHeight(), 1);
     this.gW.resize(this.getHeight(), this.getWidth());
     this.gb.resize(this.getHeight(), 1);
     this.sW.resize(this.getHeight(), this.getWidth());
@@ -45,7 +45,7 @@ abstract class AbstractLayer1D extends AbstractLayer {
     this.dW.resize(this.getHeight(), this.getWidth());
     this.db.resize(this.getHeight(), 1);
 
-    Calc.instance(({setZeros, setRandom, add}) => {
+    Calc.instance(({ setZeros, setRandom, add }) => {
       setRandom(this.W, Math.sqrt(6) / this.getWidth());
 
       setZeros(this.b);
@@ -59,16 +59,16 @@ abstract class AbstractLayer1D extends AbstractLayer {
       setZeros(this.vb);
       setZeros(this.dW);
       setZeros(this.db);
-    })
+    });
   }
 
   forward(input: CalcMatrix2D): CalcMatrix2D {
     this.Z.destroy();
     this.A.destroy();
 
-    this.Z = Calc.instance(({forwardPropagation}) => {
+    this.Z = Calc.instance(({ forwardPropagation }) => {
       return forwardPropagation(input, this.W, this.b);
-    })
+    });
 
     this.A = this.activation(this.Z);
 
@@ -117,14 +117,26 @@ abstract class AbstractLayer1D extends AbstractLayer {
   }
 
   penalty(): CalcScalar {
-    return Calc.instance(({pow, sum, clone}) => {
+    return Calc.instance(({ pow, sum, clone }) => {
       const powered = pow(clone(this.W), 2);
       const result = sum(powered);
 
       powered.destroy();
 
-      return result
+      return result;
     });
+  }
+
+  applyGradients(learningRate: number) {
+    Calc.instance(({ subtract, multiply }) => {
+      this.W = subtract(this.W, multiply(this.gW, learningRate));
+      this.b = subtract(this.b, multiply(this.gb, learningRate));
+    });
+  }
+
+  build(weights: any) {
+    this.W = new CalcMatrix2D(weights["W"].rows, weights["W"].cols).allocate().set(weights.data);
+    this.b = new CalcMatrix2D(weights, weights).allocate().set(weights["b"].data);
   }
 }
 

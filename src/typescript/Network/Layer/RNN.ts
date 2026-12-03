@@ -1,6 +1,7 @@
 import { Calc, CalcMatrix2D, CalcScalar } from "../../Math";
-import { Dimension, Layers, LayerType } from "../../types";
+import { Dimension, LayerType } from "../../types";
 import { AbstractLayer } from "./AbstractLayer";
+import { DatasetVocabulary } from "../../Dataset/DatasetVocabulary";
 
 class RNNLayer extends AbstractLayer {
   public Wax: CalcMatrix2D;
@@ -100,6 +101,12 @@ class RNNLayer extends AbstractLayer {
         const projected = dot(this.Wya, this.aCache[aCacheIndex]);
         const logits = add(projected, this.by);
         this.yCache[row] = softmax(logits);
+
+        recurrent.destroy();
+        current.destroy();
+        biased.destroy();
+        z.destroy();
+        projected.destroy();
       }
     });
 
@@ -163,6 +170,111 @@ class RNNLayer extends AbstractLayer {
       descend(this.ba, this.dba);
       descend(this.by, this.dby);
     });
+  }
+
+  sample(inputDataset: DatasetVocabulary, maxSize = 50) {
+    const chars = inputDataset.getChars();
+    const vocabSize = inputDataset.getCharsLength();
+    const newlineIndex = chars.indexOf("\n");
+
+    let x = new CalcMatrix2D(vocabSize, 1).allocate();
+    const start = new Array(vocabSize).fill(0);
+    if (newlineIndex >= 0) {
+      start[newlineIndex] = 1;
+    }
+    x.set(start);
+
+    let a = new CalcMatrix2D(this.Waa.rows(), 1).allocate();
+    a = Calc.instance((calc) => calc.setZeros(a));
+
+    let generated = "";
+
+    try {
+      for (let count = 0; count < maxSize; count++) {
+        const probabilities = Calc.instance(({ dot, add, tanh, softmax }) => {
+          const recurrent = dot(this.Waa, a);
+          const current = dot(this.Wax, x);
+          const summed = add(recurrent, current);
+          const z = add(summed, this.ba);
+          const nextA = tanh(z);
+
+          const projected = dot(this.Wya, nextA);
+          const logits = add(projected, this.by);
+          const distribution = softmax(logits);
+          const values = Array.from(distribution.get());
+
+          a = nextA;
+
+          return values;
+        });
+
+        const index = this.chooseIndex(probabilities);
+        const char = chars[index];
+        if (char === "\n") {
+          break;
+        }
+        generated += char;
+
+        const next = new Array(vocabSize).fill(0);
+        next[index] = 1;
+        x.set(next);
+      }
+    } finally {
+      x.destroy();
+      a.destroy();
+    }
+
+    return generated;
+  }
+
+  private chooseIndex(probabilities: ArrayLike<number>): number {
+    let total = 0;
+    for (let i = 0; i < probabilities.length; i++) {
+      if (probabilities[i] > 0) {
+        total += probabilities[i];
+      }
+    }
+    if (total <= 0) {
+      return 0;
+    }
+
+    let remaining = Math.random() * total;
+    for (let i = 0; i < probabilities.length; i++) {
+      if (probabilities[i] > 0) {
+        remaining -= probabilities[i];
+        if (remaining <= 0) {
+          return i;
+        }
+      }
+    }
+    return probabilities.length - 1;
+  }
+
+  public build(weights: any) {
+    this.Wax = new CalcMatrix2D(
+      weights["Wax"].rows,
+      weights["Wax"].cols,
+    )
+      .allocate()
+      .set(weights["Wax"].data);
+    this.Waa = new CalcMatrix2D(
+      weights["Waa"].rows,
+      weights["Waa"].cols,
+    )
+      .allocate()
+      .set(weights["Waa"].data);
+    this.Wya = new CalcMatrix2D(
+      weights["Wya"].rows,
+      weights["Wya"].cols,
+    )
+      .allocate()
+      .set(weights["Wya"].data);
+    this.ba = new CalcMatrix2D(weights["ba"].rows, weights["ba"].cols)
+      .allocate()
+      .set(weights["ba"].data);
+    this.by = new CalcMatrix2D(weights["by"].rows, weights["by"].cols)
+      .allocate()
+      .set(weights["by"].data);
   }
 }
 

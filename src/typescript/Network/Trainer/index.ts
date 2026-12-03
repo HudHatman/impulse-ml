@@ -1,4 +1,5 @@
 import { BatchTrainer } from "./BatchTrainer";
+import { VocabularyTrainer } from "./VocabularyTrainer";
 
-export { BatchTrainer };
-export default { BatchTrainer };
+export { BatchTrainer, VocabularyTrainer };
+export default { BatchTrainer, VocabularyTrainer };

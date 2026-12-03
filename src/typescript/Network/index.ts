@@ -1,7 +1,5 @@
 import { Network } from "./Network";
-import { NetworkRNN } from "./NetworkRNN";
-import { NetworkLSTM } from "./NetworkLSTM";
 
-type Networks = Network | NetworkRNN | NetworkLSTM;
+type Networks = Network;
 
 export { Network, Networks };

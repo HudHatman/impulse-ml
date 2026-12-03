@@ -1,6 +1,7 @@
 import { Network } from "../index";
 import { AbstractOptimizer } from "./Optimizer/AbstractOptimizer";
 import { Dataset } from "../../Dataset";
+import { DatasetVocabulary } from "../../Dataset/DatasetVocabulary";
 import { Calc, CalcMatrix2D } from "../../Math";
 import { AbstractCost } from "./Cost/AbstractCost";
 
@@ -11,6 +12,7 @@ export interface CostResult {
 
 export interface StepCallbackParameters {
   iteration: number;
+  loss: number;
 }
 
 export abstract class AbstractTrainer {
@@ -30,7 +32,7 @@ export abstract class AbstractTrainer {
     this.costFunction = costFunction;
   }
 
-  abstract train(inputDataset: Dataset, outputDataset: Dataset): AbstractTrainer;
+  abstract train(inputDataset: Dataset | DatasetVocabulary, outputDataset?: Dataset): AbstractTrainer;
 
   setRegularization(regularization: number): AbstractTrainer {
     this.regularization = regularization;
@@ -76,11 +78,10 @@ export abstract class AbstractTrainer {
       cost += (this.regularization / (2 * miniBatchSize)) * penalty;
     }
 
-
     let correctPredictions = 0;
     for (let i = 0; i < miniBatchSize; i += 1) {
-      Calc.instance(({col, maxCoeff}) => {
-        const predictionCol = col(predictions, i)
+      Calc.instance(({ col, maxCoeff }) => {
+        const predictionCol = col(predictions, i);
         const outputCol = col(correctOutput, i);
         const predictionIndex = maxCoeff(predictionCol);
         const outputIndex = maxCoeff(outputCol);
@@ -93,7 +94,7 @@ export abstract class AbstractTrainer {
         outputCol.destroy();
         predictionIndex.destroy();
         outputIndex.destroy();
-      })
+      });
     }
 
     const accuracy = (correctPredictions / miniBatchSize) * 100.0;

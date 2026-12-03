@@ -434,30 +434,25 @@ var DatasetVocabulary = /*#__PURE__*/function () {
       var tx = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 40;
       var stride = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 3;
       var X = [];
-      for (var i = 0; i < this.data.length - tx; i += stride) {
-        X.push(this._createExampleMatrix(this.data.substr(i, tx)));
-      }
+      this.loop(function (example) {
+        X.push(example);
+      }, tx, stride);
       return X;
     }
 
-    // One pair per line. input is "\n" + name, target is name + "\n", so each step predicts the next character.
+    // Same windows as buildData. The callback owns each example and destroys it after the step.
   }, {
-    key: "buildNameExamples",
-    value: function buildNameExamples() {
+    key: "loop",
+    value: function loop(step) {
       var _this = this;
-      var newline = this.getCharIndices()["\n"];
-      if (newline === undefined) {
-        throw new Error("RNN name examples require a newline character in the vocabulary.");
+      var tx = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 40;
+      var stride = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : 3;
+      var starts = [];
+      for (var i = 0; i < this.data.length - tx; i += stride) {
+        starts.push(i);
       }
-      return this.data.split("\n").map(function (line) {
-        return line.trim();
-      }).filter(function (line) {
-        return line.length > 0;
-      }).map(function (name) {
-        return {
-          input: _this._createExampleMatrix("\n" + name),
-          target: _this._createExampleMatrix(name + "\n")
-        };
+      starts.forEach(function (start) {
+        step(_this._createExampleMatrix(_this.data.substr(start, tx)));
       });
     }
   }, {
@@ -491,20 +486,21 @@ var DatasetVocabulary = /*#__PURE__*/function () {
   }, {
     key: "_createExampleMatrix",
     value: function _createExampleMatrix(example) {
-      var _this3 = this;
       var data = [];
+      var charIndices = this.getCharIndices();
+      var width = this.chars.length;
       example.split("").forEach(function (ch, row) {
-        var newArr = new Array(_this3.chars.length).fill(0);
-        newArr[[_this3.getCharIndices()[ch]]] = 1;
+        var newArr = new Array(width).fill(0);
+        newArr[charIndices[ch]] = 1;
         // Create column vector (vocabSize, 1) instead of row vector (1, vocabSize)
-        data[row] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(_this3.chars.length, 1).allocate().set(newArr);
+        data[row] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(width, 1).allocate().set(newArr);
       });
       return data;
     }
   }, {
     key: "getExamples",
     value: function getExamples() {
-      var _this4 = this;
+      var _this3 = this;
       if (this._examples.length > 0) {
         return this._examples;
       }
@@ -513,7 +509,7 @@ var DatasetVocabulary = /*#__PURE__*/function () {
       });
       var result = [];
       examples.forEach(function (example, index) {
-        result[index] = _this4._createExampleMatrix(example);
+        result[index] = _this3._createExampleMatrix(example);
       });
       return this._examples = result;
     }
@@ -1757,22 +1753,21 @@ var AbstractNetworkBuilder = /*#__PURE__*/function () {
 
 /***/ },
 
-/***/ "./src/typescript/Network/Builder/NetworkBuilder1D.ts"
-/*!************************************************************!*\
-  !*** ./src/typescript/Network/Builder/NetworkBuilder1D.ts ***!
-  \************************************************************/
+/***/ "./src/typescript/Network/Builder/NetworkBuilder.ts"
+/*!**********************************************************!*\
+  !*** ./src/typescript/Network/Builder/NetworkBuilder.ts ***!
+  \**********************************************************/
 (__unused_webpack_module, __webpack_exports__, __webpack_require__) {
 
 __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   NetworkBuilder1D: () => (/* binding */ NetworkBuilder1D)
+/* harmony export */   NetworkBuilder: () => (/* binding */ NetworkBuilder)
 /* harmony export */ });
 /* harmony import */ var _AbstractNetworkBuilder__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractNetworkBuilder */ "./src/typescript/Network/Builder/AbstractNetworkBuilder.ts");
 /* harmony import */ var _index__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../index */ "./src/typescript/Network/index.ts");
 /* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! fs */ "fs");
 /* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_2___default = /*#__PURE__*/__webpack_require__.n(fs__WEBPACK_IMPORTED_MODULE_2__);
 /* harmony import */ var _Layer__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(/*! ../Layer */ "./src/typescript/Network/Layer/index.ts");
-/* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(/*! ../../Math */ "./src/typescript/Math/index.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
@@ -1790,14 +1785,13 @@ function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf 
 
 
 
-
-var NetworkBuilder1D = /*#__PURE__*/function (_AbstractNetworkBuild) {
-  function NetworkBuilder1D() {
-    _classCallCheck(this, NetworkBuilder1D);
-    return _callSuper(this, NetworkBuilder1D, arguments);
+var NetworkBuilder = /*#__PURE__*/function (_AbstractNetworkBuild) {
+  function NetworkBuilder() {
+    _classCallCheck(this, NetworkBuilder);
+    return _callSuper(this, NetworkBuilder, arguments);
   }
-  _inherits(NetworkBuilder1D, _AbstractNetworkBuild);
-  return _createClass(NetworkBuilder1D, [{
+  _inherits(NetworkBuilder, _AbstractNetworkBuild);
+  return _createClass(NetworkBuilder, [{
     key: "configure",
     value: function configure(dimension) {
       this.dimensions = dimension;
@@ -1818,7 +1812,7 @@ var NetworkBuilder1D = /*#__PURE__*/function (_AbstractNetworkBuild) {
             return;
           }
           var json = JSON.parse(data.toString());
-          var builder = new NetworkBuilder1D(json["dimensions"]);
+          var builder = new NetworkBuilder(json["dimensions"]);
           json["layers"].forEach(function (layerData) {
             var layerClass = null;
             if (layerData["type"] === "logistic") {
@@ -1829,6 +1823,10 @@ var NetworkBuilder1D = /*#__PURE__*/function (_AbstractNetworkBuild) {
               layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.ReluLayer;
             } else if (layerData["type"] === "tanh") {
               layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.TanhLayer;
+            } else if (layerData["type"] === "lstm") {
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.LSTMLayer;
+            } else if (layerData["type"] === "rnn") {
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.RNNLayer;
             }
             builder.createLayer(layerClass, function (layer) {
               // @ts-ignore
@@ -1837,202 +1835,7 @@ var NetworkBuilder1D = /*#__PURE__*/function (_AbstractNetworkBuild) {
           });
           var network = builder.getNetwork();
           network.getLayers().forEach(function (layer, i) {
-            layer.W = new _Math__WEBPACK_IMPORTED_MODULE_4__.CalcMatrix2D(json["layers"][i]["weights"]["W"].rows, json["layers"][i]["weights"]["W"].cols).allocate().set(json["layers"][i]["weights"]["W"].data);
-            layer.b = new _Math__WEBPACK_IMPORTED_MODULE_4__.CalcMatrix2D(json["layers"][i]["weights"]["b"].rows, json["layers"][i]["weights"]["b"].cols).allocate().set(json["layers"][i]["weights"]["b"].data);
-          });
-          resolve(network);
-        });
-      });
-    }
-  }]);
-}(_AbstractNetworkBuilder__WEBPACK_IMPORTED_MODULE_0__.AbstractNetworkBuilder);
-
-
-/***/ },
-
-/***/ "./src/typescript/Network/Builder/NetworkBuilderLSTM.ts"
-/*!**************************************************************!*\
-  !*** ./src/typescript/Network/Builder/NetworkBuilderLSTM.ts ***!
-  \**************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   NetworkBuilderLSTM: () => (/* binding */ NetworkBuilderLSTM)
-/* harmony export */ });
-/* harmony import */ var _AbstractNetworkBuilder__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractNetworkBuilder */ "./src/typescript/Network/Builder/AbstractNetworkBuilder.ts");
-/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! fs */ "fs");
-/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_1___default = /*#__PURE__*/__webpack_require__.n(fs__WEBPACK_IMPORTED_MODULE_1__);
-/* harmony import */ var _Layer__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ../Layer */ "./src/typescript/Network/Layer/index.ts");
-/* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(/*! ../../Math */ "./src/typescript/Math/index.ts");
-/* harmony import */ var _NetworkLSTM__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(/*! ../NetworkLSTM */ "./src/typescript/Network/NetworkLSTM.ts");
-function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
-function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
-function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
-function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
-function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
-function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
-function _callSuper(t, o, e) { return o = _getPrototypeOf(o), _possibleConstructorReturn(t, _isNativeReflectConstruct() ? Reflect.construct(o, e || [], _getPrototypeOf(t).constructor) : o.apply(t, e)); }
-function _possibleConstructorReturn(t, e) { if (e && ("object" == _typeof(e) || "function" == typeof e)) return e; if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined"); return _assertThisInitialized(t); }
-function _assertThisInitialized(e) { if (void 0 === e) throw new ReferenceError("this hasn't been initialised - super() hasn't been called"); return e; }
-function _isNativeReflectConstruct() { try { var t = !Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function () {})); } catch (t) {} return (_isNativeReflectConstruct = function _isNativeReflectConstruct() { return !!t; })(); }
-function _getPrototypeOf(t) { return _getPrototypeOf = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function (t) { return t.__proto__ || Object.getPrototypeOf(t); }, _getPrototypeOf(t); }
-function _inherits(t, e) { if ("function" != typeof e && null !== e) throw new TypeError("Super expression must either be null or a function"); t.prototype = Object.create(e && e.prototype, { constructor: { value: t, writable: !0, configurable: !0 } }), Object.defineProperty(t, "prototype", { writable: !1 }), e && _setPrototypeOf(t, e); }
-function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function (t, e) { return t.__proto__ = e, t; }, _setPrototypeOf(t, e); }
-
-
-
-
-
-var NetworkBuilderLSTM = /*#__PURE__*/function (_AbstractNetworkBuild) {
-  function NetworkBuilderLSTM() {
-    _classCallCheck(this, NetworkBuilderLSTM);
-    return _callSuper(this, NetworkBuilderLSTM, arguments);
-  }
-  _inherits(NetworkBuilderLSTM, _AbstractNetworkBuild);
-  return _createClass(NetworkBuilderLSTM, [{
-    key: "configure",
-    value: function configure(dimension) {
-      this.dimensions = dimension;
-      this.network = new _NetworkLSTM__WEBPACK_IMPORTED_MODULE_4__["default"](this.dimensions);
-    }
-  }, {
-    key: "firstLayerTransition",
-    value: function firstLayerTransition(layer) {
-      layer.setWidth(this.dimensions[0]);
-    }
-  }], [{
-    key: "fromJSON",
-    value: function fromJSON(jsonPath) {
-      return new Promise(function (resolve, reject) {
-        fs__WEBPACK_IMPORTED_MODULE_1__.readFile(jsonPath, function (err, data) {
-          if (err) {
-            reject(err);
-            return;
-          }
-          var json = JSON.parse(data.toString());
-          var builder = new NetworkBuilderLSTM(json["dimensions"]);
-          json["layers"].forEach(function (layerData) {
-            var layerClass = null;
-            if (layerData["type"] === "lstm") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_2__.LSTMLayer;
-            }
-            builder.createLayer(layerClass, function (layer) {
-              // @ts-ignore
-              layer.setSize(layerData["size"]);
-            });
-          });
-          var network = builder.getNetwork();
-          network.getLayers().forEach(function (layer, i) {
-            var lstm = layer;
-            var weights = json["layers"][i]["weights"];
-            var loadMatrix = function loadMatrix(spec) {
-              return new _Math__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(spec.rows, spec.cols).allocate().set(spec.data);
-            };
-            lstm.Wfx = loadMatrix(weights.Wfx);
-            lstm.Wfa = loadMatrix(weights.Wfa);
-            lstm.bf = loadMatrix(weights.bf);
-            lstm.Wix = loadMatrix(weights.Wix);
-            lstm.Wia = loadMatrix(weights.Wia);
-            lstm.bi = loadMatrix(weights.bi);
-            lstm.Wcx = loadMatrix(weights.Wcx);
-            lstm.Wca = loadMatrix(weights.Wca);
-            lstm.bc = loadMatrix(weights.bc);
-            lstm.Wox = loadMatrix(weights.Wox);
-            lstm.Woa = loadMatrix(weights.Woa);
-            lstm.bo = loadMatrix(weights.bo);
-            lstm.Wya = loadMatrix(weights.Wya);
-            lstm.by = loadMatrix(weights.by);
-          });
-          resolve(network);
-        });
-      });
-    }
-  }]);
-}(_AbstractNetworkBuilder__WEBPACK_IMPORTED_MODULE_0__.AbstractNetworkBuilder);
-
-
-/***/ },
-
-/***/ "./src/typescript/Network/Builder/NetworkBuilderRNN.ts"
-/*!*************************************************************!*\
-  !*** ./src/typescript/Network/Builder/NetworkBuilderRNN.ts ***!
-  \*************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   NetworkBuilderRNN: () => (/* binding */ NetworkBuilderRNN)
-/* harmony export */ });
-/* harmony import */ var _AbstractNetworkBuilder__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractNetworkBuilder */ "./src/typescript/Network/Builder/AbstractNetworkBuilder.ts");
-/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! fs */ "fs");
-/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_1___default = /*#__PURE__*/__webpack_require__.n(fs__WEBPACK_IMPORTED_MODULE_1__);
-/* harmony import */ var _Layer__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ../Layer */ "./src/typescript/Network/Layer/index.ts");
-/* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(/*! ../../Math */ "./src/typescript/Math/index.ts");
-/* harmony import */ var _NetworkRNN__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(/*! ../NetworkRNN */ "./src/typescript/Network/NetworkRNN.ts");
-function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
-function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
-function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
-function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
-function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
-function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
-function _callSuper(t, o, e) { return o = _getPrototypeOf(o), _possibleConstructorReturn(t, _isNativeReflectConstruct() ? Reflect.construct(o, e || [], _getPrototypeOf(t).constructor) : o.apply(t, e)); }
-function _possibleConstructorReturn(t, e) { if (e && ("object" == _typeof(e) || "function" == typeof e)) return e; if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined"); return _assertThisInitialized(t); }
-function _assertThisInitialized(e) { if (void 0 === e) throw new ReferenceError("this hasn't been initialised - super() hasn't been called"); return e; }
-function _isNativeReflectConstruct() { try { var t = !Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function () {})); } catch (t) {} return (_isNativeReflectConstruct = function _isNativeReflectConstruct() { return !!t; })(); }
-function _getPrototypeOf(t) { return _getPrototypeOf = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function (t) { return t.__proto__ || Object.getPrototypeOf(t); }, _getPrototypeOf(t); }
-function _inherits(t, e) { if ("function" != typeof e && null !== e) throw new TypeError("Super expression must either be null or a function"); t.prototype = Object.create(e && e.prototype, { constructor: { value: t, writable: !0, configurable: !0 } }), Object.defineProperty(t, "prototype", { writable: !1 }), e && _setPrototypeOf(t, e); }
-function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function (t, e) { return t.__proto__ = e, t; }, _setPrototypeOf(t, e); }
-
-
-
-
-
-var NetworkBuilderRNN = /*#__PURE__*/function (_AbstractNetworkBuild) {
-  function NetworkBuilderRNN() {
-    _classCallCheck(this, NetworkBuilderRNN);
-    return _callSuper(this, NetworkBuilderRNN, arguments);
-  }
-  _inherits(NetworkBuilderRNN, _AbstractNetworkBuild);
-  return _createClass(NetworkBuilderRNN, [{
-    key: "configure",
-    value: function configure(dimension) {
-      this.dimensions = dimension;
-      this.network = new _NetworkRNN__WEBPACK_IMPORTED_MODULE_4__["default"](this.dimensions);
-    }
-  }, {
-    key: "firstLayerTransition",
-    value: function firstLayerTransition(layer) {
-      layer.setWidth(this.dimensions[0]);
-    }
-  }], [{
-    key: "fromJSON",
-    value: function fromJSON(jsonPath) {
-      return new Promise(function (resolve, reject) {
-        fs__WEBPACK_IMPORTED_MODULE_1__.readFile(jsonPath, function (err, data) {
-          if (err) {
-            reject(err);
-            return;
-          }
-          var json = JSON.parse(data.toString());
-          var builder = new NetworkBuilderRNN(json["dimensions"]);
-          json["layers"].forEach(function (layerData) {
-            var layerClass = null;
-            if (layerData["type"] === "rnn") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_2__.RNNLayer;
-            }
-            builder.createLayer(layerClass, function (layer) {
-              // @ts-ignore
-              layer.setSize(layerData["size"]);
-            });
-          });
-          var network = builder.getNetwork();
-          network.getLayers().forEach(function (layer, i) {
-            layer.Wax = new _Math__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(json["layers"][i]["weights"]["Wax"].rows, json["layers"][i]["weights"]["Wax"].cols).allocate().set(json["layers"][i]["weights"]["Wax"].data);
-            layer.Waa = new _Math__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(json["layers"][i]["weights"]["Waa"].rows, json["layers"][i]["weights"]["Waa"].cols).allocate().set(json["layers"][i]["weights"]["Waa"].data);
-            layer.Wya = new _Math__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(json["layers"][i]["weights"]["Wya"].rows, json["layers"][i]["weights"]["Wya"].cols).allocate().set(json["layers"][i]["weights"]["Wya"].data);
-            layer.ba = new _Math__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(json["layers"][i]["weights"]["ba"].rows, json["layers"][i]["weights"]["ba"].cols).allocate().set(json["layers"][i]["weights"]["ba"].data);
-            layer.by = new _Math__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(json["layers"][i]["weights"]["by"].rows, json["layers"][i]["weights"]["by"].cols).allocate().set(json["layers"][i]["weights"]["by"].data);
+            layer.build(json["layers"][i]["weights"]);
           });
           resolve(network);
         });
@@ -2053,16 +1856,10 @@ var NetworkBuilderRNN = /*#__PURE__*/function (_AbstractNetworkBuild) {
 __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   AbstractNetworkBuilder: () => (/* reexport safe */ _AbstractNetworkBuilder__WEBPACK_IMPORTED_MODULE_0__.AbstractNetworkBuilder),
-/* harmony export */   NetworkBuilder1D: () => (/* reexport safe */ _NetworkBuilder1D__WEBPACK_IMPORTED_MODULE_1__.NetworkBuilder1D),
-/* harmony export */   NetworkBuilderLSTM: () => (/* reexport safe */ _NetworkBuilderLSTM__WEBPACK_IMPORTED_MODULE_3__.NetworkBuilderLSTM),
-/* harmony export */   NetworkBuilderRNN: () => (/* reexport safe */ _NetworkBuilderRNN__WEBPACK_IMPORTED_MODULE_2__.NetworkBuilderRNN)
+/* harmony export */   NetworkBuilder: () => (/* reexport safe */ _NetworkBuilder__WEBPACK_IMPORTED_MODULE_1__.NetworkBuilder)
 /* harmony export */ });
 /* harmony import */ var _AbstractNetworkBuilder__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractNetworkBuilder */ "./src/typescript/Network/Builder/AbstractNetworkBuilder.ts");
-/* harmony import */ var _NetworkBuilder1D__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ./NetworkBuilder1D */ "./src/typescript/Network/Builder/NetworkBuilder1D.ts");
-/* harmony import */ var _NetworkBuilderRNN__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./NetworkBuilderRNN */ "./src/typescript/Network/Builder/NetworkBuilderRNN.ts");
-/* harmony import */ var _NetworkBuilderLSTM__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(/*! ./NetworkBuilderLSTM */ "./src/typescript/Network/Builder/NetworkBuilderLSTM.ts");
-
-
+/* harmony import */ var _NetworkBuilder__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ./NetworkBuilder */ "./src/typescript/Network/Builder/NetworkBuilder.ts");
 
 
 
@@ -2308,6 +2105,23 @@ var AbstractLayer1D = /*#__PURE__*/function (_AbstractLayer) {
         return result;
       });
     }
+  }, {
+    key: "applyGradients",
+    value: function applyGradients(learningRate) {
+      var _this5 = this;
+      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref4) {
+        var subtract = _ref4.subtract,
+          multiply = _ref4.multiply;
+        _this5.W = subtract(_this5.W, multiply(_this5.gW, learningRate));
+        _this5.b = subtract(_this5.b, multiply(_this5.gb, learningRate));
+      });
+    }
+  }, {
+    key: "build",
+    value: function build(weights) {
+      this.W = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(weights["W"].rows, weights["W"].cols).allocate().set(weights.data);
+      this.b = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(weights, weights).allocate().set(weights["b"].data);
+    }
   }]);
 }(_AbstractLayer__WEBPACK_IMPORTED_MODULE_0__.AbstractLayer);
 
@@ -2499,20 +2313,16 @@ var BackpropagationLSTM = /*#__PURE__*/function (_AbstractBackPropagat) {
         var clip = function clip(gradient) {
           var lowerBounded = setMin(gradient, -5);
           var clipped = setMax(lowerBounded, 5);
-          lowerBounded.destroy();
           gradient.replace(clipped);
         };
         var accumulate = function accumulate(target, increment) {
           var next = add(target, increment);
-          increment.destroy();
           target.replace(next);
         };
         var sumAll = function sumAll(parts) {
           var acc = parts[0];
           for (var i = 1; i < parts.length; i++) {
             var next = add(acc, parts[i]);
-            acc.destroy();
-            parts[i].destroy();
             acc = next;
           }
           return acc;
@@ -2522,18 +2332,13 @@ var BackpropagationLSTM = /*#__PURE__*/function (_AbstractBackPropagat) {
         var propagateGate = function propagateGate(dz, weightX, weightA, gradX, gradA, gradB, x, aPrev) {
           var xT = transpose(x);
           accumulate(gradX, dot(dz, xT));
-          xT.destroy();
           var aT = transpose(aPrev);
           accumulate(gradA, dot(dz, aT));
-          aT.destroy();
           var dBias = add(gradB, dz);
-          gradB.replace(dBias);
           var weightXT = transpose(weightX);
           var dx = dot(weightXT, dz);
-          weightXT.destroy();
           var weightAT = transpose(weightA);
           var da = dot(weightAT, dz);
-          weightAT.destroy();
           dz.destroy();
           return {
             dx: dx,
@@ -2563,15 +2368,11 @@ var BackpropagationLSTM = /*#__PURE__*/function (_AbstractBackPropagat) {
           var dy = subtract(layer.yCache[t], sigma[t]);
           var hiddenT = transpose(layer.aCache[t + 1]);
           accumulate(layer.dWya, dot(dy, hiddenT));
-          hiddenT.destroy();
           var dby = add(layer.dby, dy);
           layer.dby.replace(dby);
           var wyaT = transpose(layer.Wya);
           var fromOutput = dot(wyaT, dy);
-          wyaT.destroy();
-          dy.destroy();
           var da = add(fromOutput, dANext);
-          fromOutput.destroy();
           var tanhC = layer.tanhCCache[t];
           var o = layer.oCache[t];
           var iGate = layer.iCache[t];
@@ -2583,43 +2384,25 @@ var BackpropagationLSTM = /*#__PURE__*/function (_AbstractBackPropagat) {
           var doRaw = multiply(da, tanhC);
           var oneMinusO = oneMinus(o);
           var oDeriv = multiply(o, oneMinusO);
-          oneMinusO.destroy();
           var dzo = multiply(doRaw, oDeriv);
-          doRaw.destroy();
-          oDeriv.destroy();
           var dtanhC = multiply(da, o);
-          da.destroy();
           var tanhCSq = multiply(tanhC, tanhC);
           var oneMinusTanhSq = oneMinus(tanhCSq);
-          tanhCSq.destroy();
           var dcFromHidden = multiply(dtanhC, oneMinusTanhSq);
-          dtanhC.destroy();
-          oneMinusTanhSq.destroy();
           var dc = add(dcFromHidden, dCNext);
-          dcFromHidden.destroy();
           var dfRaw = multiply(dc, cPrev);
           var oneMinusF = oneMinus(f);
           var fDeriv = multiply(f, oneMinusF);
-          oneMinusF.destroy();
           var dzf = multiply(dfRaw, fDeriv);
-          dfRaw.destroy();
-          fDeriv.destroy();
           var diRaw = multiply(dc, g);
           var oneMinusI = oneMinus(iGate);
           var iDeriv = multiply(iGate, oneMinusI);
-          oneMinusI.destroy();
           var dzi = multiply(diRaw, iDeriv);
-          diRaw.destroy();
-          iDeriv.destroy();
           var dgRaw = multiply(dc, iGate);
           var gSq = multiply(g, g);
           var oneMinusGSq = oneMinus(gSq);
-          gSq.destroy();
           var dzg = multiply(dgRaw, oneMinusGSq);
-          dgRaw.destroy();
-          oneMinusGSq.destroy();
           var dcPrev = multiply(dc, f);
-          dc.destroy();
           dCNext.replace(dcPrev);
           var forget = propagateGate(dzf, layer.Wfx, layer.Wfa, layer.dWfx, layer.dWfa, layer.dbf, x, aPrev);
           var inputGate = propagateGate(dzi, layer.Wix, layer.Wia, layer.dWix, layer.dWia, layer.dbi, x, aPrev);
@@ -2703,6 +2486,7 @@ var BackpropagationRNN = /*#__PURE__*/function (_AbstractBackPropagat) {
         var clip = function clip(gradient) {
           var lowerBounded = setMin(gradient, -5);
           var clipped = setMax(lowerBounded, 5);
+          lowerBounded.destroy();
           gradient.replace(clipped);
         };
         setZeros(dANext);
@@ -2787,9 +2571,6 @@ function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e 
 
 
 
-
-// One LSTM step. Gates are computed from the previous hidden state, then the cell and the new hidden state.
-// f forget, i input, g candidate, o output. a = o * tanh(c).
 var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
   function LSTMLayer() {
     var _this;
@@ -2947,12 +2728,6 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
       return _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (ops) {
         var step = _this4.computeStep(ops, x, aPrev, cPrev);
         var probabilities = Array.from(step.y.get());
-        step.y.destroy();
-        step.f.destroy();
-        step.i.destroy();
-        step.g.destroy();
-        step.o.destroy();
-        step.tanhC.destroy();
         return {
           probabilities: probabilities,
           a: step.a,
@@ -3022,7 +2797,6 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
         var descend = function descend(parameter, gradient) {
           var scaled = multiply(gradient, learningRate);
           var updated = subtract(parameter, scaled);
-          scaled.destroy();
           parameter.replace(updated);
         };
         descend(_this5.Wfx, _this5.dWfx);
@@ -3054,12 +2828,8 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
         var fromX = dot(weightX, x);
         var fromA = dot(weightA, aPrev);
         var summed = add(fromX, fromA);
-        fromX.destroy();
-        fromA.destroy();
         var pre = add(summed, bias);
-        summed.destroy();
         var activated = activate(pre);
-        pre.destroy();
         return activated;
       };
       var f = activateGate(this.Wfx, this.Wfa, this.bf, logistic);
@@ -3069,13 +2839,10 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
       var forgetCell = multiply(f, cPrev);
       var writeCell = multiply(i, g);
       var c = add(forgetCell, writeCell);
-      forgetCell.destroy();
-      writeCell.destroy();
       var tanhC = tanh(c);
       var a = multiply(o, tanhC);
       var projected = dot(this.Wya, a);
       var logits = add(projected, this.by);
-      projected.destroy();
       var y = softmax(logits);
       return {
         a: a,
@@ -3095,6 +2862,73 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
         return matrix.destroy();
       });
       return [];
+    }
+  }, {
+    key: "sample",
+    value: function sample(inputDataset) {
+      var maxSize = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 50;
+      var chars = inputDataset.getChars();
+      var vocabSize = inputDataset.getCharsLength();
+      var newlineIndex = chars.indexOf("\n");
+      var hidden = this.getHeight();
+      var x = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(vocabSize, 1).allocate();
+      var start = new Array(vocabSize).fill(0);
+      if (newlineIndex >= 0) {
+        start[newlineIndex] = 1;
+      }
+      x.set(start);
+      var a = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(hidden, 1).allocate();
+      var c = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(hidden, 1).allocate();
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref5) {
+        var setZeros = _ref5.setZeros;
+        setZeros(a);
+        setZeros(c);
+      });
+      var generated = "";
+      try {
+        for (var count = 0; count < maxSize; count++) {
+          var step = this.predict(x, a, c);
+          a = step.a;
+          c = step.c;
+          var index = this.chooseIndex(step.probabilities);
+          var _char = chars[index];
+          if (_char === "\n") {
+            break;
+          }
+          generated += _char;
+          var next = new Array(vocabSize).fill(0);
+          next[index] = 1;
+          x.set(next);
+        }
+      } finally {
+        x.destroy();
+        a.destroy();
+        c.destroy();
+      }
+      return generated;
+    }
+  }, {
+    key: "chooseIndex",
+    value: function chooseIndex(probabilities) {
+      var total = 0;
+      for (var i = 0; i < probabilities.length; i++) {
+        if (probabilities[i] > 0) {
+          total += probabilities[i];
+        }
+      }
+      if (total <= 0) {
+        return 0;
+      }
+      var remaining = Math.random() * total;
+      for (var _i = 0; _i < probabilities.length; _i++) {
+        if (probabilities[_i] > 0) {
+          remaining -= probabilities[_i];
+          if (remaining <= 0) {
+            return _i;
+          }
+        }
+      }
+      return probabilities.length - 1;
     }
   }]);
 }(_AbstractLayer__WEBPACK_IMPORTED_MODULE_2__.AbstractLayer);
@@ -3333,6 +3167,11 @@ var RNNLayer = /*#__PURE__*/function (_AbstractLayer) {
           var projected = dot(_this3.Wya, _this3.aCache[aCacheIndex]);
           var logits = add(projected, _this3.by);
           _this3.yCache[row] = softmax(logits);
+          recurrent.destroy();
+          current.destroy();
+          biased.destroy();
+          z.destroy();
+          projected.destroy();
         }
       });
       return this.yCache;
@@ -3406,6 +3245,92 @@ var RNNLayer = /*#__PURE__*/function (_AbstractLayer) {
         descend(_this4.ba, _this4.dba);
         descend(_this4.by, _this4.dby);
       });
+    }
+  }, {
+    key: "sample",
+    value: function sample(inputDataset) {
+      var _this5 = this;
+      var maxSize = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 50;
+      var chars = inputDataset.getChars();
+      var vocabSize = inputDataset.getCharsLength();
+      var newlineIndex = chars.indexOf("\n");
+      var x = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(vocabSize, 1).allocate();
+      var start = new Array(vocabSize).fill(0);
+      if (newlineIndex >= 0) {
+        start[newlineIndex] = 1;
+      }
+      x.set(start);
+      var a = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(this.Waa.rows(), 1).allocate();
+      a = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (calc) {
+        return calc.setZeros(a);
+      });
+      var generated = "";
+      try {
+        for (var count = 0; count < maxSize; count++) {
+          var probabilities = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref5) {
+            var dot = _ref5.dot,
+              add = _ref5.add,
+              tanh = _ref5.tanh,
+              softmax = _ref5.softmax;
+            var recurrent = dot(_this5.Waa, a);
+            var current = dot(_this5.Wax, x);
+            var summed = add(recurrent, current);
+            var z = add(summed, _this5.ba);
+            var nextA = tanh(z);
+            var projected = dot(_this5.Wya, nextA);
+            var logits = add(projected, _this5.by);
+            var distribution = softmax(logits);
+            var values = Array.from(distribution.get());
+            a = nextA;
+            return values;
+          });
+          var index = this.chooseIndex(probabilities);
+          var _char = chars[index];
+          if (_char === "\n") {
+            break;
+          }
+          generated += _char;
+          var next = new Array(vocabSize).fill(0);
+          next[index] = 1;
+          x.set(next);
+        }
+      } finally {
+        x.destroy();
+        a.destroy();
+      }
+      return generated;
+    }
+  }, {
+    key: "chooseIndex",
+    value: function chooseIndex(probabilities) {
+      var total = 0;
+      for (var i = 0; i < probabilities.length; i++) {
+        if (probabilities[i] > 0) {
+          total += probabilities[i];
+        }
+      }
+      if (total <= 0) {
+        return 0;
+      }
+      var remaining = Math.random() * total;
+      for (var _i = 0; _i < probabilities.length; _i++) {
+        if (probabilities[_i] > 0) {
+          remaining -= probabilities[_i];
+          if (remaining <= 0) {
+            return _i;
+          }
+        }
+      }
+      return probabilities.length - 1;
+    }
+  }, {
+    key: "build",
+    value: function build(weights) {
+      this.Wax = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights["Wax"].rows, weights["Wax"].cols).allocate().set(weights["Wax"].data);
+      this.Waa = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights["Waa"].rows, weights["Waa"].cols).allocate().set(weights["Waa"].data);
+      this.Wya = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights["Wya"].rows, weights["Wya"].cols).allocate().set(weights["Wya"].data);
+      this.ba = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights["ba"].rows, weights["ba"].cols).allocate().set(weights["ba"].data);
+      this.by = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights["by"].rows, weights["by"].cols).allocate().set(weights["by"].data);
     }
   }]);
 }(_AbstractLayer__WEBPACK_IMPORTED_MODULE_2__.AbstractLayer);
@@ -3697,12 +3622,39 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
   }, {
     key: "backward",
     value: function backward(X, sigma) {
+      var _regularization = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : 0;
+      if (Array.isArray(X)) {
+        this.backwardSequence(X, sigma);
+        return;
+      }
       var m = X.cols();
       var currentSigma = sigma;
       for (var i = this.layers.length - 1; i >= 0; i -= 1) {
         var layer = this.layers[i];
         var isLastLayer = i === this.layers.length - 1;
         currentSigma = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer);
+      }
+    }
+  }, {
+    key: "backwardSequence",
+    value: function backwardSequence(X, sigma) {
+      var m = 1;
+      var currentSigma = sigma;
+      for (var i = this.layers.length - 1; i >= 0; i -= 1) {
+        var layer = this.layers[i];
+        var isLastLayer = i === this.layers.length - 1;
+        var next = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer);
+        if (currentSigma !== sigma) {
+          currentSigma.forEach(function (matrix) {
+            return matrix.destroy();
+          });
+        }
+        currentSigma = next;
+      }
+      if (currentSigma !== sigma) {
+        currentSigma.forEach(function (matrix) {
+          return matrix.destroy();
+        });
       }
     }
   }, {
@@ -3713,20 +3665,39 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
         layers: []
       };
       this.layers.forEach(function (layer) {
+        var matrix = function matrix(value) {
+          if (!value) {
+            return null;
+          }
+          return {
+            data: _toConsumableArray(value.get()),
+            rows: value.rows(),
+            cols: value.cols()
+          };
+        };
         resultJSON.layers.push({
           type: layer.getType(),
           size: layer.getSize(),
           weights: {
-            W: {
-              data: _toConsumableArray(layer.W.get()),
-              rows: layer.W.rows(),
-              cols: layer.W.cols()
-            },
-            b: {
-              data: _toConsumableArray(layer.b.get()),
-              rows: layer.b.rows(),
-              cols: layer.b.cols()
-            }
+            W: matrix(layer.W),
+            b: matrix(layer.b),
+            Wfx: matrix(layer.Wfx),
+            Wfa: matrix(layer.Wfa),
+            bf: matrix(layer.bf),
+            Wix: matrix(layer.Wix),
+            Wia: matrix(layer.Wia),
+            bi: matrix(layer.bi),
+            Wcx: matrix(layer.Wcx),
+            Wca: matrix(layer.Wca),
+            bc: matrix(layer.bc),
+            Wox: matrix(layer.Wox),
+            Woa: matrix(layer.Woa),
+            bo: matrix(layer.bo),
+            Wya: matrix(layer.Wya),
+            by: matrix(layer.by),
+            Wax: matrix(layer.Wax),
+            Waa: matrix(layer.Waa),
+            ba: matrix(layer.ba)
           }
         });
       });
@@ -3745,406 +3716,6 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
 }(_AbstractNetwork__WEBPACK_IMPORTED_MODULE_1__.AbstractNetwork);
 
 /* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = (Network);
-
-/***/ },
-
-/***/ "./src/typescript/Network/NetworkLSTM.ts"
-/*!***********************************************!*\
-  !*** ./src/typescript/Network/NetworkLSTM.ts ***!
-  \***********************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   NetworkLSTM: () => (/* binding */ NetworkLSTM),
-/* harmony export */   "default": () => (__WEBPACK_DEFAULT_EXPORT__)
-/* harmony export */ });
-/* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ../Math */ "./src/typescript/Math/index.ts");
-/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! fs */ "fs");
-/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_1___default = /*#__PURE__*/__webpack_require__.n(fs__WEBPACK_IMPORTED_MODULE_1__);
-/* harmony import */ var _AbstractNetwork__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./AbstractNetwork */ "./src/typescript/Network/AbstractNetwork.ts");
-function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
-function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
-function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
-function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
-function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
-function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
-function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
-function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
-function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
-function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
-function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
-function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
-function _callSuper(t, o, e) { return o = _getPrototypeOf(o), _possibleConstructorReturn(t, _isNativeReflectConstruct() ? Reflect.construct(o, e || [], _getPrototypeOf(t).constructor) : o.apply(t, e)); }
-function _possibleConstructorReturn(t, e) { if (e && ("object" == _typeof(e) || "function" == typeof e)) return e; if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined"); return _assertThisInitialized(t); }
-function _assertThisInitialized(e) { if (void 0 === e) throw new ReferenceError("this hasn't been initialised - super() hasn't been called"); return e; }
-function _isNativeReflectConstruct() { try { var t = !Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function () {})); } catch (t) {} return (_isNativeReflectConstruct = function _isNativeReflectConstruct() { return !!t; })(); }
-function _getPrototypeOf(t) { return _getPrototypeOf = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function (t) { return t.__proto__ || Object.getPrototypeOf(t); }, _getPrototypeOf(t); }
-function _inherits(t, e) { if ("function" != typeof e && null !== e) throw new TypeError("Super expression must either be null or a function"); t.prototype = Object.create(e && e.prototype, { constructor: { value: t, writable: !0, configurable: !0 } }), Object.defineProperty(t, "prototype", { writable: !1 }), e && _setPrototypeOf(t, e); }
-function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function (t, e) { return t.__proto__ = e, t; }, _setPrototypeOf(t, e); }
-
-
-
-var NetworkLSTM = /*#__PURE__*/function (_AbstractNetwork) {
-  function NetworkLSTM() {
-    _classCallCheck(this, NetworkLSTM);
-    return _callSuper(this, NetworkLSTM, arguments);
-  }
-  _inherits(NetworkLSTM, _AbstractNetwork);
-  return _createClass(NetworkLSTM, [{
-    key: "forward",
-    value: function forward(input) {
-      var output = input;
-      this.layers.forEach(function (layer) {
-        output = layer.forward(output);
-      });
-      return output;
-    }
-  }, {
-    key: "backward",
-    value: function backward(X, sigma) {
-      var regularization = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : 0;
-      var m = 1;
-      var currentSigma = sigma;
-      for (var i = this.layers.length - 1; i >= 0; i -= 1) {
-        var layer = this.layers[i];
-        var isLastLayer = i === this.layers.length - 1;
-        var next = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer);
-        if (currentSigma !== sigma) {
-          currentSigma.forEach(function (matrix) {
-            return matrix.destroy();
-          });
-        }
-        currentSigma = next;
-      }
-      if (currentSigma !== sigma) {
-        currentSigma.forEach(function (matrix) {
-          return matrix.destroy();
-        });
-      }
-    }
-  }, {
-    key: "sample",
-    value: function sample(inputDataset) {
-      var maxSize = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 50;
-      var layer = this.layers[0];
-      var chars = inputDataset.getChars();
-      var vocabSize = inputDataset.getCharsLength();
-      var newlineIndex = chars.indexOf("\n");
-      var x = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(vocabSize, 1).allocate();
-      var start = new Array(vocabSize).fill(0);
-      if (newlineIndex >= 0) {
-        start[newlineIndex] = 1;
-      }
-      x.set(start);
-      var a = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(layer.Wfa.rows(), 1).allocate();
-      var c = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(layer.Wfa.rows(), 1).allocate();
-      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref) {
-        var setZeros = _ref.setZeros;
-        setZeros(a);
-        setZeros(c);
-      });
-      var generated = "";
-      for (var count = 0; count < maxSize; count++) {
-        var step = layer.predict(x, a, c);
-        a.destroy();
-        c.destroy();
-        a = step.a;
-        c = step.c;
-        var index = this.chooseIndex(step.probabilities);
-        var _char = chars[index];
-        if (_char === "\n") {
-          break;
-        }
-        generated += _char;
-        var next = new Array(vocabSize).fill(0);
-        next[index] = 1;
-        x.set(next);
-      }
-      x.destroy();
-      a.destroy();
-      c.destroy();
-      return generated;
-    }
-  }, {
-    key: "chooseIndex",
-    value: function chooseIndex(probabilities) {
-      var total = 0;
-      for (var i = 0; i < probabilities.length; i++) {
-        if (probabilities[i] > 0) {
-          total += probabilities[i];
-        }
-      }
-      if (total <= 0) {
-        return 0;
-      }
-      var remaining = Math.random() * total;
-      for (var _i = 0; _i < probabilities.length; _i++) {
-        if (probabilities[_i] > 0) {
-          remaining -= probabilities[_i];
-          if (remaining <= 0) {
-            return _i;
-          }
-        }
-      }
-      return probabilities.length - 1;
-    }
-  }, {
-    key: "save",
-    value: function save(path) {
-      var resultJSON = {
-        dimensions: this.dimensions,
-        layers: []
-      };
-      this.layers.forEach(function (layer) {
-        var matrix = function matrix(value) {
-          return {
-            data: _toConsumableArray(value.get()),
-            rows: value.rows(),
-            cols: value.cols()
-          };
-        };
-        resultJSON.layers.push({
-          type: layer.getType(),
-          size: layer.getSize(),
-          weights: {
-            Wfx: matrix(layer.Wfx),
-            Wfa: matrix(layer.Wfa),
-            bf: matrix(layer.bf),
-            Wix: matrix(layer.Wix),
-            Wia: matrix(layer.Wia),
-            bi: matrix(layer.bi),
-            Wcx: matrix(layer.Wcx),
-            Wca: matrix(layer.Wca),
-            bc: matrix(layer.bc),
-            Wox: matrix(layer.Wox),
-            Woa: matrix(layer.Woa),
-            bo: matrix(layer.bo),
-            Wya: matrix(layer.Wya),
-            by: matrix(layer.by)
-          }
-        });
-      });
-      var result = JSON.stringify(resultJSON);
-      return new Promise(function (resolve, reject) {
-        fs__WEBPACK_IMPORTED_MODULE_1__.writeFile(path, result, function (err) {
-          if (err) {
-            console.error(err);
-            reject(err);
-            return;
-          }
-          resolve(result);
-        });
-      });
-    }
-  }]);
-}(_AbstractNetwork__WEBPACK_IMPORTED_MODULE_2__.AbstractNetwork);
-
-/* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = (NetworkLSTM);
-
-/***/ },
-
-/***/ "./src/typescript/Network/NetworkRNN.ts"
-/*!**********************************************!*\
-  !*** ./src/typescript/Network/NetworkRNN.ts ***!
-  \**********************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   NetworkRNN: () => (/* binding */ NetworkRNN),
-/* harmony export */   "default": () => (__WEBPACK_DEFAULT_EXPORT__)
-/* harmony export */ });
-/* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ../Math */ "./src/typescript/Math/index.ts");
-/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! fs */ "fs");
-/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_1___default = /*#__PURE__*/__webpack_require__.n(fs__WEBPACK_IMPORTED_MODULE_1__);
-/* harmony import */ var _AbstractNetwork__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./AbstractNetwork */ "./src/typescript/Network/AbstractNetwork.ts");
-function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
-function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
-function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
-function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
-function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
-function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
-function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
-function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
-function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
-function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
-function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
-function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
-function _callSuper(t, o, e) { return o = _getPrototypeOf(o), _possibleConstructorReturn(t, _isNativeReflectConstruct() ? Reflect.construct(o, e || [], _getPrototypeOf(t).constructor) : o.apply(t, e)); }
-function _possibleConstructorReturn(t, e) { if (e && ("object" == _typeof(e) || "function" == typeof e)) return e; if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined"); return _assertThisInitialized(t); }
-function _assertThisInitialized(e) { if (void 0 === e) throw new ReferenceError("this hasn't been initialised - super() hasn't been called"); return e; }
-function _isNativeReflectConstruct() { try { var t = !Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function () {})); } catch (t) {} return (_isNativeReflectConstruct = function _isNativeReflectConstruct() { return !!t; })(); }
-function _getPrototypeOf(t) { return _getPrototypeOf = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function (t) { return t.__proto__ || Object.getPrototypeOf(t); }, _getPrototypeOf(t); }
-function _inherits(t, e) { if ("function" != typeof e && null !== e) throw new TypeError("Super expression must either be null or a function"); t.prototype = Object.create(e && e.prototype, { constructor: { value: t, writable: !0, configurable: !0 } }), Object.defineProperty(t, "prototype", { writable: !1 }), e && _setPrototypeOf(t, e); }
-function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function (t, e) { return t.__proto__ = e, t; }, _setPrototypeOf(t, e); }
-
-
-
-var NetworkRNN = /*#__PURE__*/function (_AbstractNetwork) {
-  function NetworkRNN() {
-    _classCallCheck(this, NetworkRNN);
-    return _callSuper(this, NetworkRNN, arguments);
-  }
-  _inherits(NetworkRNN, _AbstractNetwork);
-  return _createClass(NetworkRNN, [{
-    key: "forward",
-    value: function forward(input) {
-      var output = input;
-      this.layers.forEach(function (layer) {
-        output = layer.forward(output);
-      });
-      return output;
-    }
-  }, {
-    key: "backward",
-    value: function backward(X, sigma) {
-      var regularization = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : 0;
-      var m = 1;
-      var currentSigma = sigma;
-      for (var i = this.layers.length - 1; i >= 0; i -= 1) {
-        var layer = this.layers[i];
-        var isLastLayer = i === this.layers.length - 1;
-        var next = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer);
-        if (currentSigma !== sigma) {
-          currentSigma.forEach(function (matrix) {
-            return matrix.destroy();
-          });
-        }
-        currentSigma = next;
-      }
-      if (currentSigma !== sigma) {
-        currentSigma.forEach(function (matrix) {
-          return matrix.destroy();
-        });
-      }
-    }
-  }, {
-    key: "sample",
-    value: function sample(inputDataset) {
-      var maxSize = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 50;
-      var layer = this.layers[0];
-      var chars = inputDataset.getChars();
-      var vocabSize = inputDataset.getCharsLength();
-      var newlineIndex = chars.indexOf("\n");
-      var x = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(vocabSize, 1).allocate();
-      var start = new Array(vocabSize).fill(0);
-      if (newlineIndex >= 0) {
-        start[newlineIndex] = 1;
-      }
-      x.set(start);
-      var a = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(layer.Waa.rows(), 1).allocate();
-      a = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (calc) {
-        return calc.setZeros(a);
-      });
-      var generated = "";
-      for (var count = 0; count < maxSize; count++) {
-        var probabilities = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref) {
-          var dot = _ref.dot,
-            add = _ref.add,
-            tanh = _ref.tanh,
-            softmax = _ref.softmax;
-          var recurrent = dot(layer.Waa, a);
-          var current = dot(layer.Wax, x);
-          var summed = add(recurrent, current);
-          var z = add(summed, layer.ba);
-          a = tanh(z);
-          var projected = dot(layer.Wya, a);
-          var logits = add(projected, layer.by);
-          var distribution = softmax(logits);
-          var values = Array.from(distribution.get());
-          return values;
-        });
-        var index = this.chooseIndex(probabilities);
-        var _char = chars[index];
-        if (_char === "\n") {
-          break;
-        }
-        generated += _char;
-        var next = new Array(vocabSize).fill(0);
-        next[index] = 1;
-        x.set(next);
-      }
-      return generated;
-    }
-  }, {
-    key: "chooseIndex",
-    value: function chooseIndex(probabilities) {
-      var total = 0;
-      for (var i = 0; i < probabilities.length; i++) {
-        if (probabilities[i] > 0) {
-          total += probabilities[i];
-        }
-      }
-      if (total <= 0) {
-        return 0;
-      }
-      var remaining = Math.random() * total;
-      for (var _i = 0; _i < probabilities.length; _i++) {
-        if (probabilities[_i] > 0) {
-          remaining -= probabilities[_i];
-          if (remaining <= 0) {
-            return _i;
-          }
-        }
-      }
-      return probabilities.length - 1;
-    }
-  }, {
-    key: "save",
-    value: function save(path) {
-      var resultJSON = {
-        dimensions: this.dimensions,
-        layers: []
-      };
-      this.layers.forEach(function (layer) {
-        resultJSON.layers.push({
-          type: layer.getType(),
-          size: layer.getSize(),
-          weights: {
-            Wax: {
-              data: _toConsumableArray(layer.Wax.get()),
-              rows: layer.Wax.rows(),
-              cols: layer.Wax.cols()
-            },
-            Waa: {
-              data: _toConsumableArray(layer.Waa.get()),
-              rows: layer.Waa.rows(),
-              cols: layer.Waa.cols()
-            },
-            Wya: {
-              data: _toConsumableArray(layer.Wya.get()),
-              rows: layer.Wya.rows(),
-              cols: layer.Wya.cols()
-            },
-            ba: {
-              data: _toConsumableArray(layer.ba.get()),
-              rows: layer.ba.rows(),
-              cols: layer.ba.cols()
-            },
-            by: {
-              data: _toConsumableArray(layer.by.get()),
-              rows: layer.by.rows(),
-              cols: layer.by.cols()
-            }
-          }
-        });
-      });
-      var result = JSON.stringify(resultJSON);
-      return new Promise(function (resolve, reject) {
-        fs__WEBPACK_IMPORTED_MODULE_1__.writeFile(path, result, function (err) {
-          if (err) {
-            console.error(err);
-            reject();
-          }
-          resolve(result);
-        });
-      });
-    }
-  }]);
-}(_AbstractNetwork__WEBPACK_IMPORTED_MODULE_2__.AbstractNetwork);
-
-/* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = (NetworkRNN);
 
 /***/ },
 
@@ -4701,8 +4272,7 @@ var OptimizerGradientDescent = /*#__PURE__*/function (_AbstractOptimizer) {
   }, {
     key: "gradientDescent",
     value: function gradientDescent(layer, learningRate) {
-      layer.W = layer.W.subtract(layer.gW.multiply(learningRate));
-      layer.b = layer.b.subtract(layer.gb.multiply(learningRate));
+      layer.applyGradients(learningRate);
     }
   }]);
 }(_AbstractOptimizer__WEBPACK_IMPORTED_MODULE_0__.AbstractOptimizer);
@@ -4868,6 +4438,138 @@ __webpack_require__.r(__webpack_exports__);
 
 /***/ },
 
+/***/ "./src/typescript/Network/Trainer/VocabularyTrainer.ts"
+/*!*************************************************************!*\
+  !*** ./src/typescript/Network/Trainer/VocabularyTrainer.ts ***!
+  \*************************************************************/
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.r(__webpack_exports__);
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   VocabularyTrainer: () => (/* binding */ VocabularyTrainer)
+/* harmony export */ });
+/* harmony import */ var _AbstractTrainer__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractTrainer */ "./src/typescript/Network/Trainer/AbstractTrainer.ts");
+function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
+function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
+function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
+function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
+function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+function _callSuper(t, o, e) { return o = _getPrototypeOf(o), _possibleConstructorReturn(t, _isNativeReflectConstruct() ? Reflect.construct(o, e || [], _getPrototypeOf(t).constructor) : o.apply(t, e)); }
+function _possibleConstructorReturn(t, e) { if (e && ("object" == _typeof(e) || "function" == typeof e)) return e; if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined"); return _assertThisInitialized(t); }
+function _assertThisInitialized(e) { if (void 0 === e) throw new ReferenceError("this hasn't been initialised - super() hasn't been called"); return e; }
+function _isNativeReflectConstruct() { try { var t = !Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function () {})); } catch (t) {} return (_isNativeReflectConstruct = function _isNativeReflectConstruct() { return !!t; })(); }
+function _getPrototypeOf(t) { return _getPrototypeOf = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function (t) { return t.__proto__ || Object.getPrototypeOf(t); }, _getPrototypeOf(t); }
+function _inherits(t, e) { if ("function" != typeof e && null !== e) throw new TypeError("Super expression must either be null or a function"); t.prototype = Object.create(e && e.prototype, { constructor: { value: t, writable: !0, configurable: !0 } }), Object.defineProperty(t, "prototype", { writable: !1 }), e && _setPrototypeOf(t, e); }
+function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function (t, e) { return t.__proto__ = e, t; }, _setPrototypeOf(t, e); }
+
+var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
+  function VocabularyTrainer(network, optimizer, costFunction) {
+    _classCallCheck(this, VocabularyTrainer);
+    return _callSuper(this, VocabularyTrainer, [network, optimizer, costFunction]);
+  }
+
+  // Trains on the same sliding windows as DatasetVocabulary.buildData(40, 1).
+  // Each step keeps only the current window and the next one.
+  _inherits(VocabularyTrainer, _AbstractTrainer);
+  return _createClass(VocabularyTrainer, [{
+    key: "train",
+    value: function train(inputDataset) {
+      var _this = this;
+      var vocabulary = inputDataset;
+      if (typeof vocabulary.loop !== "function") {
+        throw new Error("VocabularyTrainer.train expects a DatasetVocabulary.");
+      }
+      var tx = 40;
+      var stride = 1;
+      var network = this.network;
+      var step = 0;
+      this.optimizer.setBatchSize(1);
+      this.optimizer.setLearningRate(this.learningRate);
+      var _loop = function _loop(iteration) {
+        if (_this.verbose) {
+          console.log("Iteration: ".concat(iteration));
+        }
+        var smoothLoss = null;
+        var previous = null;
+        var stepIndex = 0;
+        try {
+          vocabulary.loop(function (example) {
+            try {
+              if (previous) {
+                var output = network.forward(previous);
+                // examples/dinos.js measures loss against the input window and backpropagates into the next window.
+                var loss = _this.crossEntropy(output, previous);
+                smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
+                network.backward(previous, example, _this.regularization);
+                _this.applyStep(++step);
+                if (_this.verbose && _this.verboseStep > 0 && (step + 1) % _this.verboseStep === 0) {
+                  _this.stepCallback({
+                    iteration: iteration,
+                    loss: smoothLoss
+                  });
+                }
+                stepIndex += 1;
+              }
+            } finally {
+              if (previous) {
+                previous.forEach(function (matrix) {
+                  return matrix.destroy();
+                });
+              }
+              previous = example;
+            }
+          }, tx, stride);
+        } finally {
+          if (previous) {
+            previous.forEach(function (matrix) {
+              return matrix.destroy();
+            });
+            previous = null;
+          }
+        }
+        if (_this.verbose) {
+          console.log(network.sample(vocabulary));
+          network.save("dinos.json");
+        }
+      };
+      for (var iteration = 0; iteration < this.iterations; iteration += 1) {
+        _loop(iteration);
+      }
+      if (this.verbose) {
+        console.log(network.sample(vocabulary));
+      }
+      return this;
+    }
+  }, {
+    key: "crossEntropy",
+    value: function crossEntropy(outputs, targets) {
+      var loss = 0;
+      for (var t = 0; t < outputs.length; t += 1) {
+        var prediction = outputs[t].get();
+        var _target = targets[t].get();
+        for (var i = 0; i < prediction.length; i += 1) {
+          if (_target[i] > 0.5) {
+            loss -= Math.log(Math.max(prediction[i], 1e-12));
+          }
+        }
+      }
+      return outputs.length === 0 ? 0 : loss / outputs.length;
+    }
+  }, {
+    key: "applyStep",
+    value: function applyStep(step) {
+      var _this2 = this;
+      this.optimizer.setT(step);
+      this.network.getLayers().forEach(function (layer) {
+        _this2.optimizer.optimize(layer);
+      });
+    }
+  }]);
+}(_AbstractTrainer__WEBPACK_IMPORTED_MODULE_0__.AbstractTrainer);
+
+/***/ },
+
 /***/ "./src/typescript/Network/Trainer/index.ts"
 /*!*************************************************!*\
   !*** ./src/typescript/Network/Trainer/index.ts ***!
@@ -4877,13 +4579,17 @@ __webpack_require__.r(__webpack_exports__);
 __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   BatchTrainer: () => (/* reexport safe */ _BatchTrainer__WEBPACK_IMPORTED_MODULE_0__.BatchTrainer),
+/* harmony export */   VocabularyTrainer: () => (/* reexport safe */ _VocabularyTrainer__WEBPACK_IMPORTED_MODULE_1__.VocabularyTrainer),
 /* harmony export */   "default": () => (__WEBPACK_DEFAULT_EXPORT__)
 /* harmony export */ });
 /* harmony import */ var _BatchTrainer__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./BatchTrainer */ "./src/typescript/Network/Trainer/BatchTrainer.ts");
+/* harmony import */ var _VocabularyTrainer__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ./VocabularyTrainer */ "./src/typescript/Network/Trainer/VocabularyTrainer.ts");
+
 
 
 /* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = ({
-  BatchTrainer: _BatchTrainer__WEBPACK_IMPORTED_MODULE_0__.BatchTrainer
+  BatchTrainer: _BatchTrainer__WEBPACK_IMPORTED_MODULE_0__.BatchTrainer,
+  VocabularyTrainer: _VocabularyTrainer__WEBPACK_IMPORTED_MODULE_1__.VocabularyTrainer
 });
 
 /***/ },
@@ -4962,9 +4668,7 @@ __webpack_require__.r(__webpack_exports__);
 
 
 var NetworkBuilder = {
-  NetworkBuilder1D: _Network_Builder__WEBPACK_IMPORTED_MODULE_1__.NetworkBuilder1D,
-  NetworkBuilderRNN: _Network_Builder__WEBPACK_IMPORTED_MODULE_1__.NetworkBuilderRNN,
-  NetworkBuilderLSTM: _Network_Builder__WEBPACK_IMPORTED_MODULE_1__.NetworkBuilderLSTM
+  NetworkBuilder: _Network_Builder__WEBPACK_IMPORTED_MODULE_1__.NetworkBuilder
 };
 var Layer = {
   SoftmaxLayer: _Network_Layer__WEBPACK_IMPORTED_MODULE_2__.SoftmaxLayer,

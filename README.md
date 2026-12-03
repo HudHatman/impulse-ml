@@ -78,7 +78,7 @@ The webpack bundles are written to `dist/`:
 
 ```js
 const {
-  NetworkBuilder: { NetworkBuilder1D },
+  NetworkBuilder: { NetworkBuilder },
   Layer: { ReluLayer, SoftmaxLayer },
   Optimizer: { OptimizerAdam },
   Trainer: { BatchTrainer },
@@ -89,7 +89,7 @@ const {
 } = require("impulse-ml"); // or "../dist/impulse-ml.dev.js" from examples
 
 // 1. Define network architecture
-const builder = new NetworkBuilder1D([784]);
+const builder = new NetworkBuilder([784]);
 builder
   .createLayer(ReluLayer, (layer) => layer.setSize(128))
   .createLayer(ReluLayer, (layer) => layer.setSize(64))

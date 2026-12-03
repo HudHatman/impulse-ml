@@ -1,5 +1,5 @@
 import Math from "./Math";
-import { NetworkBuilder1D, NetworkBuilderRNN, NetworkBuilderLSTM } from "./Network/Builder";
+import { NetworkBuilder as RealNetworkBuilder } from "./Network/Builder";
 import { LogisticLayer, ReluLayer, SoftmaxLayer, TanhLayer, RNNLayer, LSTMLayer } from "./Network/Layer";
 import {
   OptimizerAdagrad,
@@ -27,7 +27,7 @@ import {
   SplitDatasetModifier,
 } from "./Dataset/Modifier";
 
-const NetworkBuilder = { NetworkBuilder1D, NetworkBuilderRNN, NetworkBuilderLSTM };
+const NetworkBuilder = { NetworkBuilder: RealNetworkBuilder };
 const Layer = {
   SoftmaxLayer,
   LogisticLayer,

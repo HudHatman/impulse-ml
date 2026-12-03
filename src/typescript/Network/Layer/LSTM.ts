@@ -1,6 +1,7 @@
 import { Calc, CalcMatrix2D, CalcScalar } from "../../Math";
 import { Dimension, LayerType } from "../../types";
 import { AbstractLayer } from "./AbstractLayer";
+import { DatasetVocabulary } from "../../Dataset/DatasetVocabulary";
 
 type LstmStep = {
   a: CalcMatrix2D;
@@ -295,6 +296,77 @@ class LSTMLayer extends AbstractLayer {
   private release(cache: Array<CalcMatrix2D>): Array<CalcMatrix2D> {
     cache.forEach((matrix) => matrix.destroy());
     return [];
+  }
+
+  sample(inputDataset: DatasetVocabulary, maxSize = 50) {
+    const chars = inputDataset.getChars();
+    const vocabSize = inputDataset.getCharsLength();
+    const newlineIndex = chars.indexOf("\n");
+    const hidden = this.getHeight();
+
+    const x = new CalcMatrix2D(vocabSize, 1).allocate();
+    const start = new Array(vocabSize).fill(0);
+    if (newlineIndex >= 0) {
+      start[newlineIndex] = 1;
+    }
+    x.set(start);
+
+    let a = new CalcMatrix2D(hidden, 1).allocate();
+    let c = new CalcMatrix2D(hidden, 1).allocate();
+    Calc.instance(({ setZeros }) => {
+      setZeros(a);
+      setZeros(c);
+    });
+
+    let generated = "";
+
+    try {
+      for (let count = 0; count < maxSize; count++) {
+        const step = this.predict(x, a, c);
+        a = step.a;
+        c = step.c;
+
+        const index = this.chooseIndex(step.probabilities);
+        const char = chars[index];
+        if (char === "\n") {
+          break;
+        }
+        generated += char;
+
+        const next = new Array(vocabSize).fill(0);
+        next[index] = 1;
+        x.set(next);
+      }
+    } finally {
+      x.destroy();
+      a.destroy();
+      c.destroy();
+    }
+
+    return generated;
+  }
+
+  private chooseIndex(probabilities: ArrayLike<number>): number {
+    let total = 0;
+    for (let i = 0; i < probabilities.length; i++) {
+      if (probabilities[i] > 0) {
+        total += probabilities[i];
+      }
+    }
+    if (total <= 0) {
+      return 0;
+    }
+
+    let remaining = Math.random() * total;
+    for (let i = 0; i < probabilities.length; i++) {
+      if (probabilities[i] > 0) {
+        remaining -= probabilities[i];
+        if (remaining <= 0) {
+          return i;
+        }
+      }
+    }
+    return probabilities.length - 1;
   }
 }
 
