@@ -2,7 +2,7 @@ import { AbstractNetworkBuilder } from "./AbstractNetworkBuilder";
 import { Dimension, Layers } from "../../types";
 import { Network } from "../index";
 import * as fs from "fs";
-import { LogisticLayer, ReluLayer, SoftmaxLayer, TanhLayer } from "../Layer";
+import { LogisticLayer, LSTMLayer, ReluLayer, RNNLayer, SoftmaxLayer, TanhLayer } from "../Layer";
 import { CalcMatrix2D } from "../../Math";
 import { JSONLayerData } from "./types";
 
@@ -38,6 +38,10 @@ class NetworkBuilder1D extends AbstractNetworkBuilder {
             layerClass = ReluLayer;
           } else if (layerData["type"] === "tanh") {
             layerClass = TanhLayer;
+          } else if (layerData["type"] === "lstm") {
+            layerClass = LSTMLayer;
+          } else if (layerData["type"] === "rnn") {
+            layerClass = RNNLayer;
           }
 
           builder.createLayer(layerClass, (layer) => {
@@ -49,12 +53,7 @@ class NetworkBuilder1D extends AbstractNetworkBuilder {
         const network = builder.getNetwork();
 
         network.getLayers().forEach((layer, i) => {
-          layer.W = new CalcMatrix2D(json["layers"][i]["weights"]["W"].rows, json["layers"][i]["weights"]["W"].cols)
-            .allocate()
-            .set(json["layers"][i]["weights"]["W"].data);
-          layer.b = new CalcMatrix2D(json["layers"][i]["weights"]["b"].rows, json["layers"][i]["weights"]["b"].cols)
-            .allocate()
-            .set(json["layers"][i]["weights"]["b"].data);
+          layer.build(json["layers"][i]["weights"])
         });
 
         resolve(network);

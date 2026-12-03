@@ -1,12 +1,8 @@
 const {
-  NetworkBuilder: { NetworkBuilderRNN },
-  Layer: { LogisticLayer, ReluLayer, TanhLayer, SoftmaxLayer },
-  Optimizer: { OptimizerGradientDescent, OptimizerMomentum, OptimizerAdagrad, OptimizerRMSProp, OptimizerAdam },
-  Trainer: { BatchTrainer },
-  Cost: { MeanSquaredErrorCost, CrossEntropyCost },
-  DatasetBuilder: { DatasetBuilder, DatasetVocabularyBuilder },
+  NetworkBuilder: { NetworkBuilder },
+  Layer: { },
+  DatasetBuilder: { DatasetVocabularyBuilder },
   DatasetBuilderSource: { DatasetVocabularyBuilderSourceTextFile },
-  DatasetModifier: { MinMaxScalingDatasetModifier, MissingDataScalingDatasetModifier, ShuffleDatasetModifier },
 } = require("../dist/impulse-ml.dev.js");
 const path = require("path");
 
@@ -16,11 +12,11 @@ const mem = () => {
   }
 }
 
-NetworkBuilderRNN.fromJSON("./dinos.json").then((network) => {
+NetworkBuilder.fromJSON("./dinos.json").then((network) => {
   DatasetVocabularyBuilder.fromSource(
     DatasetVocabularyBuilderSourceTextFile.fromLocalFile(path.resolve(__dirname, "../data/dinos.txt")),
   ).then(async (inputDataset) => {
-    console.log(network.sample(inputDataset));
+    console.log(network.getLayers()[0].sample(inputDataset));
   });
 })
 
