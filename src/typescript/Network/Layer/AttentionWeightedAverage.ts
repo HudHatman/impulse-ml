@@ -46,9 +46,7 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
       return input.map((token) => {
         const weightT = transpose(this.W);
         const logit = dot(weightT, token);
-        weightT.destroy();
         const value = logit.get()[0];
-        logit.destroy();
         return value;
       });
     });
@@ -67,13 +65,10 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
           return;
         }
         const next = add(accumulated, weighted);
-        accumulated.destroy();
-        weighted.destroy();
         accumulated = next;
       });
     });
 
-    this.A.destroy();
     this.A = accumulated;
     return this.A;
   }
@@ -122,7 +117,6 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
     Calc.instance(({ multiply, subtract }) => {
       const scaled = multiply(this.dW, learningRate);
       const updated = subtract(this.W, scaled);
-      scaled.destroy();
       this.W.replace(updated);
     });
   }
@@ -131,7 +125,6 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
     if (!weights || !weights.W) {
       return;
     }
-    this.W.destroy();
     this.W = new CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
   }
 }

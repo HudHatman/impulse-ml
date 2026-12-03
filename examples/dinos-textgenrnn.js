@@ -45,7 +45,13 @@ DatasetVocabularyBuilder.fromSource(
   trainer.setLearningRate(0.001);
   trainer.setVerboseStep(1);
   trainer.setStepCallback(({ loss }) => {
-    console.log(`loss: ${loss} SAMPLE: ${network.sample(inputDataset)}\n---END SAMPLE.`);
+    console.log(`loss: ${loss} SAMPLE: ${network.generateText(inputDataset, {
+      n: 3,
+      prefix: "saur",
+      temperature: 0.5,
+      maxGenLength: 40,
+      returnAsList: true,
+    })}\n---END SAMPLE.`);
   });
   trainer.train(inputDataset);
 });

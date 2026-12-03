@@ -2276,9 +2276,7 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
         return input.map(function (token) {
           var weightT = transpose(_this3.W);
           var logit = dot(weightT, token);
-          weightT.destroy();
           var value = logit.get()[0];
-          logit.destroy();
           return value;
         });
       });
@@ -2303,12 +2301,9 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
             return;
           }
           var next = add(accumulated, weighted);
-          accumulated.destroy();
-          weighted.destroy();
           accumulated = next;
         });
       });
-      this.A.destroy();
       this.A = accumulated;
       return this.A;
     }
@@ -2371,7 +2366,6 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
           subtract = _ref4.subtract;
         var scaled = multiply(_this4.dW, learningRate);
         var updated = subtract(_this4.W, scaled);
-        scaled.destroy();
         _this4.W.replace(updated);
       });
     }
@@ -2381,7 +2375,6 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
       if (!weights || !weights.W) {
         return;
       }
-      this.W.destroy();
       this.W = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
     }
   }]);
@@ -3337,8 +3330,6 @@ var DenseLayer = /*#__PURE__*/function (_AbstractLayer1D) {
       if (!weights || !weights.W || !weights.b) {
         return;
       }
-      this.W.destroy();
-      this.b.destroy();
       this.W = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
       this.b = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.b.rows, weights.b.cols).allocate().set(weights.b.data);
     }
@@ -3486,7 +3477,6 @@ var EmbeddingLayer = /*#__PURE__*/function (_AbstractLayer) {
           subtract = _ref3.subtract;
         var scaled = multiply(_this4.dW, learningRate);
         var updated = subtract(_this4.W, scaled);
-        scaled.destroy();
         _this4.W.replace(updated);
       });
     }
@@ -3496,7 +3486,6 @@ var EmbeddingLayer = /*#__PURE__*/function (_AbstractLayer) {
       if (!weights || !weights.W) {
         return;
       }
-      this.W.destroy();
       this.W = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
     }
   }, {
@@ -4852,6 +4841,229 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
       }
       return new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(size, 1).allocate().set(values);
     }
+
+    // Same generation procedure as textgenrnn.generate / textgenrnn_generate:
+    // https://github.com/minimaxir/textgenrnn
+    // Temperature may be a list and is cycled as the text grows. The run starts
+    // on the boundary token and stops when that token is produced again.
+  }, {
+    key: "generateText",
+    value: function generateText(dataset) {
+      var _options$n, _texts$;
+      var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+      var n = (_options$n = options.n) !== null && _options$n !== void 0 ? _options$n : 1;
+      var texts = [];
+      for (var i = 0; i < Math.max(0, n); i += 1) {
+        texts.push(this.generateOneText(dataset, options));
+      }
+      if (options.returnAsList || n !== 1) {
+        return texts;
+      }
+      return (_texts$ = texts[0]) !== null && _texts$ !== void 0 ? _texts$ : "";
+    }
+  }, {
+    key: "generateOneText",
+    value: function generateOneText(dataset, options) {
+      var _options$wordLevel,
+        _options$singleText,
+        _options$synthesize,
+        _options$maxLength,
+        _options$stopTokens,
+        _options$maxGenLength,
+        _options$metaToken,
+        _this2 = this;
+      var chars = dataset.getChars();
+      var indices = dataset.getCharIndices();
+      var vocabularySize = chars.length;
+      var wordLevel = (_options$wordLevel = options.wordLevel) !== null && _options$wordLevel !== void 0 ? _options$wordLevel : false;
+      var singleText = (_options$singleText = options.singleText) !== null && _options$singleText !== void 0 ? _options$singleText : false;
+      var synthesize = (_options$synthesize = options.synthesize) !== null && _options$synthesize !== void 0 ? _options$synthesize : false;
+      var maxLength = (_options$maxLength = options.maxLength) !== null && _options$maxLength !== void 0 ? _options$maxLength : 40;
+      var stopTokens = (_options$stopTokens = options.stopTokens) !== null && _options$stopTokens !== void 0 ? _options$stopTokens : [" ", "\n"];
+      var maxGenLength = (_options$maxGenLength = options.maxGenLength) !== null && _options$maxGenLength !== void 0 ? _options$maxGenLength : 300;
+      var temperatures = this.temperatureSchedule(options.temperature);
+      var meta = singleText ? null : this.boundaryToken(dataset, (_options$metaToken = options.metaToken) !== null && _options$metaToken !== void 0 ? _options$metaToken : "<s>");
+      var prefix = this.prefixTokens(options.prefix, wordLevel);
+      var tokens;
+      if (singleText) {
+        tokens = prefix.length > 0 ? prefix.slice() : [""];
+        maxGenLength += maxLength;
+      } else if (meta) {
+        tokens = [meta.token].concat(_toConsumableArray(prefix));
+      } else {
+        tokens = prefix.length > 0 ? prefix.slice() : [chars[0] || ""];
+      }
+      var end = false;
+      while (!end && tokens.length < maxGenLength) {
+        var _chars$nextIndex;
+        var temperature = temperatures[(tokens.length - 1) % temperatures.length];
+        var context = tokens.slice(-maxLength);
+        var input = context.map(function (token) {
+          var _indices$token;
+          return _this2.oneHot(vocabularySize, (_indices$token = indices[token]) !== null && _indices$token !== void 0 ? _indices$token : 0);
+        });
+        var nextIndex = 0;
+        try {
+          if (input.length === 0) {
+            break;
+          }
+          var output = this.forward(input);
+          var distribution = Array.isArray(output) ? output[output.length - 1] : output;
+          nextIndex = this.samplePrediction(Array.from(distribution.get()), temperature, vocabularySize);
+        } finally {
+          input.forEach(function (matrix) {
+            return matrix.destroy();
+          });
+        }
+        var nextChar = (_chars$nextIndex = chars[nextIndex]) !== null && _chars$nextIndex !== void 0 ? _chars$nextIndex : "";
+        tokens.push(nextChar);
+        if (meta !== null && nextChar === meta.token || tokens.length >= maxGenLength) {
+          end = true;
+        }
+        var reachedStop = stopTokens.indexOf(nextChar) >= 0 || wordLevel || stopTokens.length === 0;
+        if (synthesize && reachedStop) {
+          break;
+        }
+      }
+      if (singleText) {
+        tokens = tokens.slice(maxLength);
+      } else if (meta) {
+        tokens = tokens.slice(1);
+        var boundary = tokens.indexOf(meta.token);
+        if (boundary >= 0) {
+          tokens.splice(boundary, 1);
+        }
+      }
+      var joined = tokens.join(wordLevel ? " " : "");
+      return wordLevel ? this.cleanupWordLevel(joined) : joined;
+    }
+  }, {
+    key: "temperatureSchedule",
+    value: function temperatureSchedule(temperature) {
+      if (temperature === undefined) {
+        return [1.0, 0.5, 0.2, 0.2];
+      }
+      return Array.isArray(temperature) ? temperature : [temperature];
+    }
+
+    // textgenrnn inserts "<s>" as one vocabulary token. This model uses that
+    // token when it was learned, and otherwise the newline that separates texts.
+  }, {
+    key: "boundaryToken",
+    value: function boundaryToken(dataset, metaToken) {
+      var indices = dataset.getCharIndices();
+      if (indices[metaToken] !== undefined) {
+        return {
+          token: metaToken,
+          index: indices[metaToken]
+        };
+      }
+      if (metaToken !== "\n" && indices["\n"] !== undefined) {
+        return {
+          token: "\n",
+          index: indices["\n"]
+        };
+      }
+      return null;
+    }
+  }, {
+    key: "prefixTokens",
+    value: function prefixTokens(prefix, wordLevel) {
+      if (!prefix) {
+        return [];
+      }
+      if (!wordLevel) {
+        return prefix.split("");
+      }
+      var punct = "!'#$%&()*+,-./:;<=>?@[\\]^_`{|}~";
+      var spaced = prefix.replace(new RegExp("([".concat(this.characterClass(punct), "])"), "g"), " $1 ").replace(/ {2,}/g, " ").trim();
+      if (spaced === "") {
+        return [];
+      }
+      return spaced.split(" ").map(function (token) {
+        return token.toLowerCase();
+      });
+    }
+  }, {
+    key: "cleanupWordLevel",
+    value: function cleanupWordLevel(text) {
+      var leftPunct = "!'%),.:;?@\\]_}";
+      var rightPunct = "$([\\{";
+      return text.replace(new RegExp(" ([".concat(this.characterClass(leftPunct), "])"), "g"), "$1").replace(new RegExp("([".concat(this.characterClass(rightPunct), "]) "), "g"), "$1").replace(/" (.+?) "/g, '"$1"');
+    }
+  }, {
+    key: "characterClass",
+    value: function characterClass(source) {
+      return source.replace(/[\\\]^-]/g, "\\$&");
+    }
+
+    // textgenrnn_sample: argmax when temperature is 0, otherwise
+    // log(p + eps) / temperature, exp, renormalize, then one multinomial draw.
+    // Class 0 is rejected only when it is the extra padding class.
+  }, {
+    key: "samplePrediction",
+    value: function samplePrediction(probabilities, temperature, characterCount) {
+      if (temperature === null || temperature === 0) {
+        return this.argmax(probabilities);
+      }
+      var epsilon = 1e-7;
+      var adjusted = new Array(probabilities.length);
+      var total = 0;
+      for (var i = 0; i < probabilities.length; i += 1) {
+        var value = Math.exp(Math.log(probabilities[i] + epsilon) / temperature);
+        adjusted[i] = value;
+        total += value;
+      }
+      if (!(total > 0) || adjusted.length === 0) {
+        return 0;
+      }
+      var cursor = Math.random() * total;
+      var index = adjusted.length - 1;
+      for (var _i = 0; _i < adjusted.length; _i += 1) {
+        cursor -= adjusted[_i];
+        if (cursor < 0) {
+          index = _i;
+          break;
+        }
+      }
+      if (index === 0 && probabilities.length > characterCount && probabilities.length > 1) {
+        return this.secondBest(adjusted);
+      }
+      return index;
+    }
+  }, {
+    key: "argmax",
+    value: function argmax(values) {
+      var best = 0;
+      for (var i = 1; i < values.length; i += 1) {
+        if (values[i] > values[best]) {
+          best = i;
+        }
+      }
+      return best;
+    }
+  }, {
+    key: "secondBest",
+    value: function secondBest(values) {
+      if (values.length < 2) {
+        return 0;
+      }
+      var best = 0;
+      var second = 1;
+      if (values[second] > values[best]) {
+        best = 1;
+        second = 0;
+      }
+      for (var i = 2; i < values.length; i += 1) {
+        if (values[i] > values[best]) {
+          second = best;
+          best = i;
+        } else if (values[i] > values[second]) {
+          second = i;
+        }
+      }
+      return second;
+    }
   }, {
     key: "chooseIndex",
     value: function chooseIndex(probabilities) {
@@ -4865,11 +5077,11 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
         return 0;
       }
       var remaining = Math.random() * total;
-      for (var _i = 0; _i < probabilities.length; _i += 1) {
-        if (probabilities[_i] > 0) {
-          remaining -= probabilities[_i];
+      for (var _i2 = 0; _i2 < probabilities.length; _i2 += 1) {
+        if (probabilities[_i2] > 0) {
+          remaining -= probabilities[_i2];
           if (remaining <= 0) {
-            return _i;
+            return _i2;
           }
         }
       }
@@ -4878,7 +5090,7 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
   }, {
     key: "save",
     value: function save(path) {
-      var _this2 = this;
+      var _this3 = this;
       var resultJSON = {
         dimensions: this.dimensions,
         layers: []
@@ -4924,7 +5136,7 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
           entry.returnHidden = described.returnsHiddenState();
         }
         if (typeof described.getSourceIndices === "function") {
-          entry.sources = described.getSourceIndices(_this2.layers);
+          entry.sources = described.getSourceIndices(_this3.layers);
         }
         resultJSON.layers.push(entry);
       });

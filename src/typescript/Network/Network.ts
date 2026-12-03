@@ -4,6 +4,20 @@ import * as fs from "fs";
 import { AbstractNetwork } from "./AbstractNetwork";
 import { DatasetVocabulary } from "../Dataset/DatasetVocabulary";
 
+export type GenerateTextOptions = {
+  n?: number;
+  returnAsList?: boolean;
+  prefix?: string | null;
+  temperature?: number | number[] | null;
+  maxGenLength?: number;
+  maxLength?: number;
+  metaToken?: string;
+  wordLevel?: boolean;
+  singleText?: boolean;
+  stopTokens?: string[];
+  synthesize?: boolean;
+};
+
 class Network extends AbstractNetwork {
   forward(input: CalcMatrix2D | Array<CalcMatrix2D>): CalcMatrix2D | Array<CalcMatrix2D> {
     let output: CalcMatrix2D | Array<CalcMatrix2D> = input;
@@ -160,6 +174,211 @@ class Network extends AbstractNetwork {
       values[index] = 1;
     }
     return new CalcMatrix2D(size, 1).allocate().set(values);
+  }
+
+  // Same generation procedure as textgenrnn.generate / textgenrnn_generate:
+  // https://github.com/minimaxir/textgenrnn
+  // Temperature may be a list and is cycled as the text grows. The run starts
+  // on the boundary token and stops when that token is produced again.
+  generateText(dataset: DatasetVocabulary, options: GenerateTextOptions = {}): string | string[] {
+    const n = options.n ?? 1;
+    const texts: string[] = [];
+    for (let i = 0; i < Math.max(0, n); i += 1) {
+      texts.push(this.generateOneText(dataset, options));
+    }
+    if (options.returnAsList || n !== 1) {
+      return texts;
+    }
+    return texts[0] ?? "";
+  }
+
+  private generateOneText(dataset: DatasetVocabulary, options: GenerateTextOptions): string {
+    const chars = dataset.getChars();
+    const indices = dataset.getCharIndices() as { [token: string]: number };
+    const vocabularySize = chars.length;
+    const wordLevel = options.wordLevel ?? false;
+    const singleText = options.singleText ?? false;
+    const synthesize = options.synthesize ?? false;
+    const maxLength = options.maxLength ?? 40;
+    const stopTokens = options.stopTokens ?? [" ", "\n"];
+    let maxGenLength = options.maxGenLength ?? 300;
+    const temperatures = this.temperatureSchedule(options.temperature);
+    const meta = singleText ? null : this.boundaryToken(dataset, options.metaToken ?? "<s>");
+    const prefix = this.prefixTokens(options.prefix, wordLevel);
+
+    let tokens: string[];
+    if (singleText) {
+      tokens = prefix.length > 0 ? prefix.slice() : [""];
+      maxGenLength += maxLength;
+    } else if (meta) {
+      tokens = [meta.token, ...prefix];
+    } else {
+      tokens = prefix.length > 0 ? prefix.slice() : [chars[0] || ""];
+    }
+
+    let end = false;
+    while (!end && tokens.length < maxGenLength) {
+      const temperature = temperatures[(tokens.length - 1) % temperatures.length];
+      const context = tokens.slice(-maxLength);
+      const input = context.map((token) => this.oneHot(vocabularySize, indices[token] ?? 0));
+      let nextIndex = 0;
+      try {
+        if (input.length === 0) {
+          break;
+        }
+        const output = this.forward(input);
+        const distribution = Array.isArray(output) ? output[output.length - 1] : output;
+        nextIndex = this.samplePrediction(Array.from(distribution.get()), temperature, vocabularySize);
+      } finally {
+        input.forEach((matrix) => matrix.destroy());
+      }
+
+      const nextChar = chars[nextIndex] ?? "";
+      tokens.push(nextChar);
+      if ((meta !== null && nextChar === meta.token) || tokens.length >= maxGenLength) {
+        end = true;
+      }
+      const reachedStop = stopTokens.indexOf(nextChar) >= 0 || wordLevel || stopTokens.length === 0;
+      if (synthesize && reachedStop) {
+        break;
+      }
+    }
+
+    if (singleText) {
+      tokens = tokens.slice(maxLength);
+    } else if (meta) {
+      tokens = tokens.slice(1);
+      const boundary = tokens.indexOf(meta.token);
+      if (boundary >= 0) {
+        tokens.splice(boundary, 1);
+      }
+    }
+
+    const joined = tokens.join(wordLevel ? " " : "");
+    return wordLevel ? this.cleanupWordLevel(joined) : joined;
+  }
+
+  private temperatureSchedule(temperature: GenerateTextOptions["temperature"]): Array<number | null> {
+    if (temperature === undefined) {
+      return [1.0, 0.5, 0.2, 0.2];
+    }
+    return Array.isArray(temperature) ? temperature : [temperature];
+  }
+
+  // textgenrnn inserts "<s>" as one vocabulary token. This model uses that
+  // token when it was learned, and otherwise the newline that separates texts.
+  private boundaryToken(dataset: DatasetVocabulary, metaToken: string): { token: string; index: number } | null {
+    const indices = dataset.getCharIndices() as { [token: string]: number };
+    if (indices[metaToken] !== undefined) {
+      return { token: metaToken, index: indices[metaToken] };
+    }
+    if (metaToken !== "\n" && indices["\n"] !== undefined) {
+      return { token: "\n", index: indices["\n"] };
+    }
+    return null;
+  }
+
+  private prefixTokens(prefix: string | null | undefined, wordLevel: boolean): string[] {
+    if (!prefix) {
+      return [];
+    }
+    if (!wordLevel) {
+      return prefix.split("");
+    }
+
+    const punct = "!'#$%&()*+,-./:;<=>?@[\\]^_`{|}~";
+    const spaced = prefix
+      .replace(new RegExp(`([${this.characterClass(punct)}])`, "g"), " $1 ")
+      .replace(/ {2,}/g, " ")
+      .trim();
+    if (spaced === "") {
+      return [];
+    }
+    return spaced.split(" ").map((token) => token.toLowerCase());
+  }
+
+  private cleanupWordLevel(text: string): string {
+    const leftPunct = "!'%),.:;?@\\]_}";
+    const rightPunct = "$([\\{";
+    return text
+      .replace(new RegExp(` ([${this.characterClass(leftPunct)}])`, "g"), "$1")
+      .replace(new RegExp(`([${this.characterClass(rightPunct)}]) `, "g"), "$1")
+      .replace(/" (.+?) "/g, '"$1"');
+  }
+
+  private characterClass(source: string): string {
+    return source.replace(/[\\\]^-]/g, "\\$&");
+  }
+
+  // textgenrnn_sample: argmax when temperature is 0, otherwise
+  // log(p + eps) / temperature, exp, renormalize, then one multinomial draw.
+  // Class 0 is rejected only when it is the extra padding class.
+  private samplePrediction(
+    probabilities: ArrayLike<number>,
+    temperature: number | null,
+    characterCount: number,
+  ): number {
+    if (temperature === null || temperature === 0) {
+      return this.argmax(probabilities);
+    }
+
+    const epsilon = 1e-7;
+    const adjusted = new Array<number>(probabilities.length);
+    let total = 0;
+    for (let i = 0; i < probabilities.length; i += 1) {
+      const value = Math.exp(Math.log(probabilities[i] + epsilon) / temperature);
+      adjusted[i] = value;
+      total += value;
+    }
+    if (!(total > 0) || adjusted.length === 0) {
+      return 0;
+    }
+
+    let cursor = Math.random() * total;
+    let index = adjusted.length - 1;
+    for (let i = 0; i < adjusted.length; i += 1) {
+      cursor -= adjusted[i];
+      if (cursor < 0) {
+        index = i;
+        break;
+      }
+    }
+
+    if (index === 0 && probabilities.length > characterCount && probabilities.length > 1) {
+      return this.secondBest(adjusted);
+    }
+    return index;
+  }
+
+  private argmax(values: ArrayLike<number>): number {
+    let best = 0;
+    for (let i = 1; i < values.length; i += 1) {
+      if (values[i] > values[best]) {
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  private secondBest(values: ArrayLike<number>): number {
+    if (values.length < 2) {
+      return 0;
+    }
+    let best = 0;
+    let second = 1;
+    if (values[second] > values[best]) {
+      best = 1;
+      second = 0;
+    }
+    for (let i = 2; i < values.length; i += 1) {
+      if (values[i] > values[best]) {
+        second = best;
+        best = i;
+      } else if (values[i] > values[second]) {
+        second = i;
+      }
+    }
+    return second;
   }
 
   private chooseIndex(probabilities: ArrayLike<number>): number {
