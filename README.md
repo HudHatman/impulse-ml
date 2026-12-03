@@ -126,6 +126,8 @@ Example scripts are located in the `examples/` directory:
 
 | File | Description |
 |---|---|
+| `dinos.js` | Learn and save dinos names (LSTM 128) |
+| `dinos-load.js` | Load  learned dinos names (LSTM 128)|
 | `mnist.js` | MNIST digit classification (784→128→64→10, Adam + Cross-Entropy) |
 | `iris-learn-save-adam-relu-cross-entropy.js` | Iris dataset — Adam optimizer, ReLU layers |
 | `iris-learn-save-adam-tanh-cross-entropy.js` | Iris dataset — Adam optimizer, Tanh layers |
