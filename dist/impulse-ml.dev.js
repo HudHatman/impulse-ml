@@ -4528,16 +4528,9 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
             previous = null;
           }
         }
-        if (_this.verbose) {
-          console.log(network.sample(vocabulary));
-          network.save("dinos.json");
-        }
       };
       for (var iteration = 0; iteration < this.iterations; iteration += 1) {
         _loop(iteration);
-      }
-      if (this.verbose) {
-        console.log(network.sample(vocabulary));
       }
       return this;
     }

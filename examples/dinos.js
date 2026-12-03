@@ -38,4 +38,5 @@ DatasetVocabularyBuilder.fromSource(
     );
   });
   trainer.train(inputDataset);
+  network.save("dinos.json");
 });

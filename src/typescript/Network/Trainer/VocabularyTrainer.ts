@@ -77,15 +77,6 @@ export class VocabularyTrainer extends AbstractTrainer {
           previous = null;
         }
       }
-
-      if (this.verbose) {
-        console.log(network.sample(vocabulary));
-        network.save("dinos.json");
-      }
-    }
-
-    if (this.verbose) {
-      console.log(network.sample(vocabulary));
     }
 
     return this;
