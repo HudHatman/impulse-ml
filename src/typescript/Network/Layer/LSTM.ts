@@ -1,12 +1,12 @@
 import { Calc, CalcMatrix2D, CalcScalar } from "../../Math";
-import { Dimension, LayerType } from "../../types";
+import { Dimension, Layers, LayerType } from "../../types";
 import { AbstractLayer } from "./AbstractLayer";
 import { DatasetVocabulary } from "../../Dataset/DatasetVocabulary";
 
 type LstmStep = {
   a: CalcMatrix2D;
   c: CalcMatrix2D;
-  y: CalcMatrix2D;
+  y: CalcMatrix2D | null;
   f: CalcMatrix2D;
   i: CalcMatrix2D;
   g: CalcMatrix2D;
@@ -38,6 +38,8 @@ class LSTMLayer extends AbstractLayer {
   public oCache: Array<CalcMatrix2D> = [];
   public tanhCCache: Array<CalcMatrix2D> = [];
   public yCache: Array<CalcMatrix2D> = [];
+  public xCache: Array<CalcMatrix2D> = [];
+  private returnHidden = false;
 
   public dWfx: CalcMatrix2D;
   public dWfa: CalcMatrix2D;
@@ -156,6 +158,7 @@ class LSTMLayer extends AbstractLayer {
   }
 
   forward(input: Array<CalcMatrix2D>): Array<CalcMatrix2D> {
+    this.xCache = input;
     this.aCache = this.release(this.aCache);
     this.cCache = this.release(this.cCache);
     this.fCache = this.release(this.fCache);
@@ -180,11 +183,14 @@ class LSTMLayer extends AbstractLayer {
         this.tanhCCache[t] = step.tanhC;
         this.cCache[t + 1] = step.c;
         this.aCache[t + 1] = step.a;
-        this.yCache[t] = step.y;
+        if (!this.returnHidden && step.y) {
+          this.yCache[t] = step.y;
+        }
       }
     });
 
-    return this.yCache;
+    this.outputSequence = this.returnHidden ? this.aCache.slice(1) : this.yCache;
+    return this.outputSequence;
   }
 
   // Single step used by sampling. The caller owns x, aPrev and cPrev.
@@ -195,7 +201,15 @@ class LSTMLayer extends AbstractLayer {
   ): { probabilities: Array<number>; a: CalcMatrix2D; c: CalcMatrix2D } {
     return Calc.instance((ops) => {
       const step = this.computeStep(ops, x, aPrev, cPrev);
-      const probabilities = Array.from(step.y.get());
+      const probabilities = step.y ? Array.from(step.y.get()) : [];
+      if (step.y) {
+        step.y.destroy();
+      }
+      step.f.destroy();
+      step.i.destroy();
+      step.g.destroy();
+      step.o.destroy();
+      step.tanhC.destroy();
       return { probabilities, a: step.a, c: step.c };
     });
   }
@@ -216,6 +230,25 @@ class LSTMLayer extends AbstractLayer {
     this.setHeight(value as number);
 
     return this;
+  }
+
+  setReturnHidden(value: boolean): LSTMLayer {
+    this.returnHidden = value;
+    return this;
+  }
+
+  returnsHiddenState(): boolean {
+    return this.returnHidden;
+  }
+
+  transition(previousLayer: Layers): LSTMLayer {
+    super.transition(previousLayer);
+    this.setWidth(previousLayer.getOutputFeatureCount());
+    return this;
+  }
+
+  getOutputFeatureCount(): number {
+    return this.returnHidden ? this.getHeight() : this.getWidth();
   }
 
   getOutputWidth(): number {
@@ -243,6 +276,7 @@ class LSTMLayer extends AbstractLayer {
       const descend = (parameter: CalcMatrix2D, gradient: CalcMatrix2D) => {
         const scaled = multiply(gradient, learningRate);
         const updated = subtract(parameter, scaled);
+        scaled.destroy();
         parameter.replace(updated);
       };
 
@@ -258,8 +292,10 @@ class LSTMLayer extends AbstractLayer {
       descend(this.Wox, this.dWox);
       descend(this.Woa, this.dWoa);
       descend(this.bo, this.dbo);
-      descend(this.Wya, this.dWya);
-      descend(this.by, this.dby);
+      if (!this.returnHidden) {
+        descend(this.Wya, this.dWya);
+        descend(this.by, this.dby);
+      }
     });
   }
 
@@ -269,8 +305,12 @@ class LSTMLayer extends AbstractLayer {
       const fromX = dot(weightX, x);
       const fromA = dot(weightA, aPrev);
       const summed = add(fromX, fromA);
+      fromX.destroy();
+      fromA.destroy();
       const pre = add(summed, bias);
+      summed.destroy();
       const activated = activate(pre);
+      pre.destroy();
       return activated;
     };
 
@@ -282,13 +322,19 @@ class LSTMLayer extends AbstractLayer {
     const forgetCell = multiply(f, cPrev);
     const writeCell = multiply(i, g);
     const c = add(forgetCell, writeCell);
+    forgetCell.destroy();
+    writeCell.destroy();
 
     const tanhC = tanh(c);
     const a = multiply(o, tanhC);
 
-    const projected = dot(this.Wya, a);
-    const logits = add(projected, this.by);
-    const y = softmax(logits);
+    let y: CalcMatrix2D | null = null;
+    if (!this.returnHidden) {
+      const projected = dot(this.Wya, a);
+      const logits = add(projected, this.by);
+      projected.destroy();
+      y = softmax(logits);
+    }
 
     return { a, c, y, f, i, g, o, tanhC };
   }
@@ -323,6 +369,12 @@ class LSTMLayer extends AbstractLayer {
     try {
       for (let count = 0; count < maxSize; count++) {
         const step = this.predict(x, a, c);
+        if (a !== step.a) {
+          a.destroy();
+        }
+        if (c !== step.c) {
+          c.destroy();
+        }
         a = step.a;
         c = step.c;
 
@@ -367,6 +419,39 @@ class LSTMLayer extends AbstractLayer {
       }
     }
     return probabilities.length - 1;
+  }
+
+  public build(weights: any): void {
+    if (!weights) {
+      return;
+    }
+    const assign = (key: string) => {
+      const spec = weights[key];
+      if (!spec) {
+        return;
+      }
+      if (this[key]) {
+        this[key].destroy();
+      }
+      this[key] = new CalcMatrix2D(spec.rows, spec.cols).allocate().set(spec.data);
+    };
+
+    [
+      "Wfx",
+      "Wfa",
+      "bf",
+      "Wix",
+      "Wia",
+      "bi",
+      "Wcx",
+      "Wca",
+      "bc",
+      "Wox",
+      "Woa",
+      "bo",
+      "Wya",
+      "by",
+    ].forEach(assign);
   }
 }
 

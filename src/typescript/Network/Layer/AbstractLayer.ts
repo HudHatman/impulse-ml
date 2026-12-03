@@ -8,6 +8,8 @@ abstract class AbstractLayer {
   protected depth = 0;
   public previousLayer: Layers | null = null;
   protected backPropagation: AbstractBackPropagation | null = null;
+  public outputSequence: Array<CalcMatrix2D> = [];
+  public extraSigma: Array<CalcMatrix2D> | null = null;
 
   setBackPropagation(backPropagation: AbstractBackPropagation): Layers {
     this.backPropagation = backPropagation;
@@ -43,6 +45,14 @@ abstract class AbstractLayer {
 
   getDepth(): number {
     return this.depth;
+  }
+
+  getOutputFeatureCount(): number {
+    return this.height;
+  }
+
+  getOutputSequence(): Array<CalcMatrix2D> {
+    return this.outputSequence;
   }
 
   abstract getOutputWidth(): number;

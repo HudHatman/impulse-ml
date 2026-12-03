@@ -47,15 +47,27 @@ export class DatasetVocabulary {
   }
 
   // Same windows as buildData. The callback owns each example and destroys it after the step.
-  loop(step: (example: Array<CalcMatrix2D>) => void, tx: number = 40, stride: number = 3): void {
+  // withNext also yields the one-hot of the character immediately after the window.
+  loop(
+    step: (example: Array<CalcMatrix2D>, nextChar?: CalcMatrix2D) => void,
+    tx: number = 40,
+    stride: number = 3,
+    withNext = false,
+  ): void {
     const starts: number[] = [];
 
     for (let i = 0; i < this.data.length - tx; i += stride) {
       starts.push(i);
     }
 
+    const charIndices = withNext ? (this.getCharIndices() as { [char: string]: number }) : null;
     starts.forEach((start) => {
-      step(this._createExampleMatrix(this.data.substr(start, tx)));
+      const example = this._createExampleMatrix(this.data.substr(start, tx));
+      if (!withNext) {
+        step(example);
+        return;
+      }
+      step(example, this._oneHot(this.data[start + tx], charIndices, this.chars.length));
     });
   }
 
@@ -87,17 +99,22 @@ export class DatasetVocabulary {
   }
 
   protected _createExampleMatrix(example: string): Array<CalcMatrix2D> {
-    const data: Array<CalcMatrix2D> = [];
     const charIndices = this.getCharIndices() as { [char: string]: number };
     const width = this.chars.length;
+    return example.split("").map((ch) => this._oneHot(ch, charIndices, width));
+  }
 
-    example.split("").forEach((ch, row) => {
-      const newArr: Array<number> = new Array(width).fill(0);
-      newArr[charIndices[ch]] = 1;
-      // Create column vector (vocabSize, 1) instead of row vector (1, vocabSize)
-      data[row] = new CalcMatrix2D(width, 1).allocate().set(newArr);
-    });
-    return data;
+  protected _oneHot(
+    char: string,
+    charIndices: { [char: string]: number } = this.getCharIndices() as { [char: string]: number },
+    width: number = this.chars.length,
+  ): CalcMatrix2D {
+    const values = new Array(width).fill(0);
+    const index = charIndices[char];
+    if (index !== undefined) {
+      values[index] = 1;
+    }
+    return new CalcMatrix2D(width, 1).allocate().set(values);
   }
 
   getExamples(): Array<CalcMatrix2D> {

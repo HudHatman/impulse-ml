@@ -21,11 +21,14 @@ export class Backpropagation1Dto1D extends AbstractBackPropagation {
         dZ = multiply(sigma, layer.derivative(layer.Z))
       }
 
-      layer.gW.replace(divide(dot(dZ, transpose(previousActivations)), numberOfExamples));
+      const previousT = transpose(previousActivations);
+      layer.gW.replace(divide(dot(dZ, previousT), numberOfExamples));
+      previousT.destroy();
       layer.gb.replace(divide(rowwiseSum(dZ), numberOfExamples));
 
-      const dA_prev = dot(transpose(layer.W), dZ);
-
+      const weightT = transpose(layer.W);
+      const dA_prev = dot(weightT, dZ);
+      weightT.destroy();
       dZ.destroy();
 
       return dA_prev;

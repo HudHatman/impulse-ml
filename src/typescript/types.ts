@@ -1,4 +1,15 @@
-import { LogisticLayer, ReluLayer, SoftmaxLayer, TanhLayer, RNNLayer, LSTMLayer } from "./Network/Layer";
+import {
+  LogisticLayer,
+  ReluLayer,
+  SoftmaxLayer,
+  TanhLayer,
+  RNNLayer,
+  LSTMLayer,
+  EmbeddingLayer,
+  ConcatenateLayer,
+  AttentionWeightedAverageLayer,
+  DenseLayer,
+} from "./Network/Layer";
 import { AbstractLayer1D } from "./Network/Layer/AbstractLayer1D";
 
 export type Dimension = [number] | [number, number, number];
@@ -11,7 +22,22 @@ export enum LayerType {
   purelin = "purelin",
   rnn = "rnn",
   lstm = "lstm",
+  embedding = "embedding",
+  concatenate = "concatenate",
+  attention = "attention",
+  dense = "dense",
 }
 
-export type Layers = LogisticLayer | SoftmaxLayer | TanhLayer | ReluLayer | RNNLayer | LSTMLayer | AbstractLayer1D;
-export type Layers1D = LogisticLayer | SoftmaxLayer | TanhLayer | ReluLayer | RNNLayer | LSTMLayer;
+export type Layers =
+  | LogisticLayer
+  | SoftmaxLayer
+  | TanhLayer
+  | ReluLayer
+  | RNNLayer
+  | LSTMLayer
+  | EmbeddingLayer
+  | ConcatenateLayer
+  | AttentionWeightedAverageLayer
+  | DenseLayer
+  | AbstractLayer1D;
+export type Layers1D = LogisticLayer | SoftmaxLayer | TanhLayer | ReluLayer | RNNLayer | LSTMLayer | DenseLayer;

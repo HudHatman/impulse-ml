@@ -1,11 +1,12 @@
-import { Layers } from "../types";
-import { CalcMatrix2D } from "../Math";
+import { Layers, LayerType } from "../types";
+import { Calc, CalcMatrix2D } from "../Math";
 import * as fs from "fs";
 import { AbstractNetwork } from "./AbstractNetwork";
+import { DatasetVocabulary } from "../Dataset/DatasetVocabulary";
 
 class Network extends AbstractNetwork {
-  forward(input: CalcMatrix2D): CalcMatrix2D {
-    let output = input;
+  forward(input: CalcMatrix2D | Array<CalcMatrix2D>): CalcMatrix2D | Array<CalcMatrix2D> {
+    let output: CalcMatrix2D | Array<CalcMatrix2D> = input;
 
     this.layers.forEach((layer: Layers) => {
       output = layer.forward(output);
@@ -15,6 +16,11 @@ class Network extends AbstractNetwork {
   }
 
   backward(X: CalcMatrix2D | Array<CalcMatrix2D>, sigma: CalcMatrix2D | Array<CalcMatrix2D>, _regularization = 0): void {
+    if (Array.isArray(X) && !Array.isArray(sigma)) {
+      this.backwardGraph(X, sigma);
+      return;
+    }
+
     if (Array.isArray(X)) {
       this.backwardSequence(X, sigma as Array<CalcMatrix2D>);
       return;
@@ -49,6 +55,136 @@ class Network extends AbstractNetwork {
     }
   }
 
+  private backwardGraph(X: Array<CalcMatrix2D>, sigma: CalcMatrix2D): void {
+    let currentSigma: CalcMatrix2D | Array<CalcMatrix2D> = sigma;
+    let owned = false;
+
+    for (let i = this.layers.length - 1; i >= 0; i -= 1) {
+      const layer = this.layers[i];
+      const prepared = this.mergeExtra(layer, currentSigma, owned);
+      currentSigma = prepared.sigma;
+      owned = prepared.owned;
+      const next = layer.getBackPropagation().propagate(X, 1, layer, currentSigma, i === this.layers.length - 1);
+      if (owned) {
+        this.destroyOwned(currentSigma);
+      }
+      currentSigma = next;
+      owned = true;
+    }
+
+    if (owned) {
+      this.destroyOwned(currentSigma);
+    }
+  }
+
+  private mergeExtra(
+    layer: Layers,
+    sigma: CalcMatrix2D | Array<CalcMatrix2D>,
+    owned: boolean,
+  ): { sigma: CalcMatrix2D | Array<CalcMatrix2D>; owned: boolean } {
+    const extra = layer.extraSigma;
+    if (!extra) {
+      return { sigma, owned };
+    }
+    layer.extraSigma = null;
+    if (!Array.isArray(sigma) || extra.length !== sigma.length) {
+      extra.forEach((matrix) => matrix.destroy());
+      throw new Error(`Skip gradient for ${layer.getType()} does not match the incoming sequence.`);
+    }
+
+    const combined = Calc.instance(({ add }) => extra.map((matrix, index) => add(matrix, sigma[index])));
+    extra.forEach((matrix) => matrix.destroy());
+    if (owned) {
+      this.destroyOwned(sigma);
+    }
+    return { sigma: combined, owned: true };
+  }
+
+  private destroyOwned(sigma: CalcMatrix2D | Array<CalcMatrix2D>): void {
+    if (Array.isArray(sigma)) {
+      sigma.forEach((matrix) => matrix.destroy());
+      return;
+    }
+    sigma.destroy();
+  }
+
+  sample(dataset: DatasetVocabulary, maxSize = 50): string {
+    const last = this.getLastLayer();
+    if (!last || last.getType() !== LayerType.dense) {
+      const first = this.layers[0] as { sample?: (data: DatasetVocabulary, limit?: number) => string };
+      if (first && typeof first.sample === "function") {
+        return first.sample(dataset, maxSize);
+      }
+      return "";
+    }
+    return this.sampleNextCharacter(dataset, maxSize);
+  }
+
+  private sampleNextCharacter(dataset: DatasetVocabulary, maxSize: number): string {
+    const chars = dataset.getChars();
+    const vocabularySize = chars.length;
+    const newlineIndex = chars.indexOf("\n");
+    const context: number[] = [];
+    if (newlineIndex >= 0) {
+      context.push(newlineIndex);
+    } else if (vocabularySize > 0) {
+      context.push(0);
+    }
+
+    let generated = "";
+    const maxLength = 40;
+
+    for (let count = 0; count < maxSize; count += 1) {
+      const window = context.slice(-maxLength);
+      const input = window.map((index) => this.oneHot(vocabularySize, index));
+      try {
+        const output = this.forward(input) as CalcMatrix2D;
+        const index = this.chooseIndex(Array.from(output.get()));
+        const char = chars[index];
+        if (char === "\n") {
+          break;
+        }
+        generated += char;
+        context.push(index);
+      } finally {
+        input.forEach((matrix) => matrix.destroy());
+      }
+    }
+
+    return generated;
+  }
+
+  private oneHot(size: number, index: number): CalcMatrix2D {
+    const values = new Array(size).fill(0);
+    if (index >= 0 && index < size) {
+      values[index] = 1;
+    }
+    return new CalcMatrix2D(size, 1).allocate().set(values);
+  }
+
+  private chooseIndex(probabilities: ArrayLike<number>): number {
+    let total = 0;
+    for (let i = 0; i < probabilities.length; i += 1) {
+      if (probabilities[i] > 0) {
+        total += probabilities[i];
+      }
+    }
+    if (total <= 0) {
+      return 0;
+    }
+
+    let remaining = Math.random() * total;
+    for (let i = 0; i < probabilities.length; i += 1) {
+      if (probabilities[i] > 0) {
+        remaining -= probabilities[i];
+        if (remaining <= 0) {
+          return i;
+        }
+      }
+    }
+    return probabilities.length - 1;
+  }
+
   save(path: string): Promise<string> {
     const resultJSON = {
       dimensions: this.dimensions,
@@ -63,7 +199,17 @@ class Network extends AbstractNetwork {
         return { data: [...value.get()], rows: value.rows(), cols: value.cols() };
       };
 
-      resultJSON.layers.push({
+      const described = layer as Layers & {
+        returnsHiddenState?: () => boolean;
+        getSourceIndices?: (layers: Layers[]) => number[];
+      };
+      const entry: {
+        type: string;
+        size: ReturnType<Layers["getSize"]>;
+        returnHidden?: boolean;
+        sources?: number[];
+        weights: Record<string, { data: number[]; rows: number; cols: number } | null>;
+      } = {
         type: layer.getType(),
         size: layer.getSize(),
         weights: {
@@ -87,7 +233,14 @@ class Network extends AbstractNetwork {
           Waa: matrix(layer.Waa),
           ba: matrix(layer.ba),
         },
-      });
+      };
+      if (typeof described.returnsHiddenState === "function") {
+        entry.returnHidden = described.returnsHiddenState();
+      }
+      if (typeof described.getSourceIndices === "function") {
+        entry.sources = described.getSourceIndices(this.layers);
+      }
+      resultJSON.layers.push(entry);
     });
 
     const result = JSON.stringify(resultJSON);

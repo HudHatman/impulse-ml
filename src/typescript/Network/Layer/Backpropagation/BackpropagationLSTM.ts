@@ -18,6 +18,7 @@ export class BackpropagationLSTM extends AbstractBackPropagation {
       const clip = (gradient: CalcMatrix2D) => {
         const lowerBounded = setMin(gradient, -5);
         const clipped = setMax(lowerBounded, 5);
+        lowerBounded.destroy();
         gradient.replace(clipped);
       };
 
@@ -30,6 +31,8 @@ export class BackpropagationLSTM extends AbstractBackPropagation {
         let acc = parts[0];
         for (let i = 1; i < parts.length; i++) {
           const next = add(acc, parts[i]);
+          acc.destroy();
+          parts[i].destroy();
           acc = next;
         }
         return acc;
@@ -47,18 +50,27 @@ export class BackpropagationLSTM extends AbstractBackPropagation {
         aPrev: CalcMatrix2D,
       ) => {
         const xT = transpose(x);
-        accumulate(gradX, dot(dz, xT));
+        const dWeightX = dot(dz, xT);
+        xT.destroy();
+        accumulate(gradX, dWeightX);
+        dWeightX.destroy();
 
         const aT = transpose(aPrev);
-        accumulate(gradA, dot(dz, aT));
+        const dWeightA = dot(dz, aT);
+        aT.destroy();
+        accumulate(gradA, dWeightA);
+        dWeightA.destroy();
 
-        const dBias = add(gradB, dz);
+        const updatedBias = add(gradB, dz);
+        gradB.replace(updatedBias);
 
         const weightXT = transpose(weightX);
         const dx = dot(weightXT, dz);
+        weightXT.destroy();
 
         const weightAT = transpose(weightA);
         const da = dot(weightAT, dz);
+        weightAT.destroy();
 
         dz.destroy();
         return { dx, da };
@@ -86,17 +98,28 @@ export class BackpropagationLSTM extends AbstractBackPropagation {
           throw new Error(`LSTM backward is missing a target at timestep ${t}.`);
         }
 
-        const dy = subtract(layer.yCache[t], sigma[t]);
-        const hiddenT = transpose(layer.aCache[t + 1]);
-        accumulate(layer.dWya, dot(dy, hiddenT));
+        const x = layer.xCache.length > 0 ? layer.xCache[t] : input[t];
+        let da: CalcMatrix2D;
+        if (layer.returnsHiddenState()) {
+          da = add(sigma[t], dANext);
+        } else {
+          const dy = subtract(layer.yCache[t], sigma[t]);
+          const hiddenT = transpose(layer.aCache[t + 1]);
+          const dWeightY = dot(dy, hiddenT);
+          hiddenT.destroy();
+          accumulate(layer.dWya, dWeightY);
+          dWeightY.destroy();
 
-        const dby = add(layer.dby, dy);
-        layer.dby.replace(dby);
+          const dby = add(layer.dby, dy);
+          layer.dby.replace(dby);
 
-        const wyaT = transpose(layer.Wya);
-        const fromOutput = dot(wyaT, dy);
-
-        const da = add(fromOutput, dANext);
+          const wyaT = transpose(layer.Wya);
+          const fromOutput = dot(wyaT, dy);
+          wyaT.destroy();
+          dy.destroy();
+          da = add(fromOutput, dANext);
+          fromOutput.destroy();
+        }
 
         const tanhC = layer.tanhCCache[t];
         const o = layer.oCache[t];
@@ -105,36 +128,53 @@ export class BackpropagationLSTM extends AbstractBackPropagation {
         const g = layer.gCache[t];
         const cPrev = layer.cCache[t];
         const aPrev = layer.aCache[t];
-        const x = input[t];
 
         const doRaw = multiply(da, tanhC);
         const oneMinusO = oneMinus(o);
         const oDeriv = multiply(o, oneMinusO);
+        oneMinusO.destroy();
         const dzo = multiply(doRaw, oDeriv);
+        doRaw.destroy();
+        oDeriv.destroy();
 
         const dtanhC = multiply(da, o);
         const tanhCSq = multiply(tanhC, tanhC);
         const oneMinusTanhSq = oneMinus(tanhCSq);
+        tanhCSq.destroy();
         const dcFromHidden = multiply(dtanhC, oneMinusTanhSq);
+        dtanhC.destroy();
+        oneMinusTanhSq.destroy();
         const dc = add(dcFromHidden, dCNext);
+        dcFromHidden.destroy();
+        da.destroy();
 
         const dfRaw = multiply(dc, cPrev);
         const oneMinusF = oneMinus(f);
         const fDeriv = multiply(f, oneMinusF);
+        oneMinusF.destroy();
         const dzf = multiply(dfRaw, fDeriv);
+        dfRaw.destroy();
+        fDeriv.destroy();
 
         const diRaw = multiply(dc, g);
         const oneMinusI = oneMinus(iGate);
         const iDeriv = multiply(iGate, oneMinusI);
+        oneMinusI.destroy();
         const dzi = multiply(diRaw, iDeriv);
+        diRaw.destroy();
+        iDeriv.destroy();
 
         const dgRaw = multiply(dc, iGate);
         const gSq = multiply(g, g);
         const oneMinusGSq = oneMinus(gSq);
+        gSq.destroy();
         const dzg = multiply(dgRaw, oneMinusGSq);
+        dgRaw.destroy();
+        oneMinusGSq.destroy();
 
         const dcPrev = multiply(dc, f);
         dCNext.replace(dcPrev);
+        dc.destroy();
 
         const forget = propagateGate(dzf, layer.Wfx, layer.Wfa, layer.dWfx, layer.dWfa, layer.dbf, x, aPrev);
         const inputGate = propagateGate(dzi, layer.Wix, layer.Wia, layer.dWix, layer.dWia, layer.dbi, x, aPrev);

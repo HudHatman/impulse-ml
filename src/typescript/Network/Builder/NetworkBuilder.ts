@@ -2,7 +2,18 @@ import { AbstractNetworkBuilder } from "./AbstractNetworkBuilder";
 import { Dimension, Layers } from "../../types";
 import { Network } from "../index";
 import * as fs from "fs";
-import { LogisticLayer, LSTMLayer, ReluLayer, RNNLayer, SoftmaxLayer, TanhLayer } from "../Layer";
+import {
+  AttentionWeightedAverageLayer,
+  ConcatenateLayer,
+  DenseLayer,
+  EmbeddingLayer,
+  LogisticLayer,
+  LSTMLayer,
+  ReluLayer,
+  RNNLayer,
+  SoftmaxLayer,
+  TanhLayer,
+} from "../Layer";
 import { JSONLayerData } from "./types";
 
 class NetworkBuilder extends AbstractNetworkBuilder {
@@ -41,11 +52,32 @@ class NetworkBuilder extends AbstractNetworkBuilder {
             layerClass = LSTMLayer;
           } else if (layerData["type"] === "rnn") {
             layerClass = RNNLayer;
+          } else if (layerData["type"] === "embedding") {
+            layerClass = EmbeddingLayer;
+          } else if (layerData["type"] === "concatenate") {
+            layerClass = ConcatenateLayer;
+          } else if (layerData["type"] === "attention") {
+            layerClass = AttentionWeightedAverageLayer;
+          } else if (layerData["type"] === "dense") {
+            layerClass = DenseLayer;
           }
 
           builder.createLayer(layerClass, (layer) => {
-            // @ts-ignore
-            layer.setSize(layerData["size"] as number);
+            const tunable = layer as Layers & {
+              setReturnHidden?: (value: boolean) => void;
+              setSources?: (sources: Layers[]) => void;
+              setSize?: (value: number) => void;
+            };
+            if (layerData.returnHidden && tunable.setReturnHidden) {
+              tunable.setReturnHidden(true);
+            }
+            if (layerData.sources && tunable.setSources) {
+              const created = builder.getNetwork().getLayers();
+              tunable.setSources(layerData.sources.map((index) => created[index]));
+            }
+            if (tunable.setSize) {
+              tunable.setSize(layerData.size as number);
+            }
           });
         });
 

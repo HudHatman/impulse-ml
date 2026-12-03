@@ -4,10 +4,15 @@ import { CalcMatrix2D } from "../../Math";
 import { AbstractOptimizer } from "./Optimizer/AbstractOptimizer";
 import { Network } from "../index";
 import { AbstractCost } from "./Cost/AbstractCost";
+import { LayerType } from "../../types";
 
 type SequenceNetwork = {
-  forward(input: Array<CalcMatrix2D>): Array<CalcMatrix2D>;
-  backward(input: Array<CalcMatrix2D>, target: Array<CalcMatrix2D>, regularization?: number): void;
+  forward(input: Array<CalcMatrix2D>): Array<CalcMatrix2D> | CalcMatrix2D;
+  backward(
+    input: Array<CalcMatrix2D>,
+    target: Array<CalcMatrix2D> | CalcMatrix2D,
+    regularization?: number,
+  ): void;
   sample(dataset: DatasetVocabulary, maxSize?: number): string;
   save(path: string): Promise<string>;
 };
@@ -17,8 +22,8 @@ export class VocabularyTrainer extends AbstractTrainer {
     super(network, optimizer, costFunction);
   }
 
-  // Trains on the same sliding windows as DatasetVocabulary.buildData(40, 1).
-  // Each step keeps only the current window and the next one.
+  // Sequence models train on sliding windows of length 40.
+  // A dense head (textgenrnn) predicts the single character after each window.
   train(inputDataset: DatasetVocabulary): AbstractTrainer {
     const vocabulary = inputDataset as DatasetVocabulary;
     if (typeof vocabulary.loop !== "function") {
@@ -28,6 +33,7 @@ export class VocabularyTrainer extends AbstractTrainer {
     const stride = 1;
 
     const network = this.network as unknown as SequenceNetwork;
+    const nextCharacter = this.network.getLastLayer().getType() === LayerType.dense;
     let step = 0;
     this.optimizer.setBatchSize(1);
     this.optimizer.setLearningRate(this.learningRate);
@@ -37,49 +43,125 @@ export class VocabularyTrainer extends AbstractTrainer {
         console.log(`Iteration: ${iteration}`);
       }
 
-      let smoothLoss: number | null = null;
-      let previous: Array<CalcMatrix2D> | null = null;
-      let stepIndex = 0;
+      if (nextCharacter) {
+        step = this.trainNextCharacter(vocabulary, network, tx, stride, iteration, step);
+      } else {
+        step = this.trainSequence(vocabulary, network, tx, stride, iteration, step);
+      }
 
-      try {
-        vocabulary.loop(
-          (example) => {
-            try {
-              if (previous) {
-                const output = network.forward(previous);
-                // examples/dinos.js measures loss against the input window and backpropagates into the next window.
-                const loss = this.crossEntropy(output, previous);
-                smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
-                network.backward(previous, example, this.regularization);
-                this.applyStep(++step);
-
-                if (this.verbose && this.verboseStep > 0 && (step + 1) % this.verboseStep === 0) {
-                  this.stepCallback({
-                    iteration,
-                    loss: smoothLoss,
-                  });
-                }
-                stepIndex += 1;
-              }
-            } finally {
-              if (previous) {
-                previous.forEach((matrix) => matrix.destroy());
-              }
-              previous = example;
-            }
-          },
-          tx,
-          stride,
-        );
-      } finally {
-        if (previous) {
-          previous.forEach((matrix) => matrix.destroy());
-          previous = null;
-        }
+      if (this.verbose) {
+        console.log(network.sample(vocabulary));
+        network.save("dinos.json");
       }
     }
 
+    if (this.verbose) {
+      console.log(network.sample(vocabulary));
+    }
+
     return this;
+  }
+
+  private trainNextCharacter(
+    vocabulary: DatasetVocabulary,
+    network: SequenceNetwork,
+    tx: number,
+    stride: number,
+    iteration: number,
+    step: number,
+  ): number {
+    let smoothLoss: number | null = null;
+
+    vocabulary.loop(
+      (example, nextChar) => {
+        try {
+          if (!nextChar) {
+            throw new Error("VocabularyTrainer expected the character after the window.");
+          }
+          const output = network.forward(example) as CalcMatrix2D;
+          const loss = this.crossEntropyVector(output, nextChar);
+          smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
+          network.backward(example, nextChar, this.regularization);
+          this.applyStep(++step);
+
+          if (this.verbose && this.verboseStep > 0 && (step + 1) % this.verboseStep === 0) {
+            this.stepCallback({
+              iteration,
+              loss: smoothLoss,
+            });
+          }
+        } finally {
+          example.forEach((matrix) => matrix.destroy());
+          if (nextChar) {
+            nextChar.destroy();
+          }
+        }
+      },
+      tx,
+      stride,
+      true,
+    );
+
+    return step;
+  }
+
+  private trainSequence(
+    vocabulary: DatasetVocabulary,
+    network: SequenceNetwork,
+    tx: number,
+    stride: number,
+    iteration: number,
+    step: number,
+  ): number {
+    let smoothLoss: number | null = null;
+    let previous: Array<CalcMatrix2D> | null = null;
+
+    try {
+      vocabulary.loop(
+        (example) => {
+          try {
+            if (previous) {
+              const output = network.forward(previous) as Array<CalcMatrix2D>;
+              const loss = this.crossEntropy(output, previous);
+              smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
+              network.backward(previous, example, this.regularization);
+              this.applyStep(++step);
+
+              if (this.verbose && this.verboseStep > 0 && (step + 1) % this.verboseStep === 0) {
+                this.stepCallback({
+                  iteration,
+                  loss: smoothLoss,
+                });
+              }
+            }
+          } finally {
+            if (previous) {
+              previous.forEach((matrix) => matrix.destroy());
+            }
+            previous = example;
+          }
+        },
+        tx,
+        stride,
+      );
+    } finally {
+      if (previous) {
+        previous.forEach((matrix) => matrix.destroy());
+      }
+    }
+
+    return step;
+  }
+
+  private crossEntropyVector(output: CalcMatrix2D, target: CalcMatrix2D): number {
+    const prediction = output.get();
+    const expected = target.get();
+    for (let i = 0; i < prediction.length; i += 1) {
+      if (expected[i] > 0.5) {
+        return -Math.log(Math.max(prediction[i], 1e-12));
+      }
+    }
+    return 0;
   }
 
   private crossEntropy(outputs: Array<CalcMatrix2D>, targets: Array<CalcMatrix2D>): number {
