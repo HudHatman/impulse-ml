@@ -1,15 +1,29 @@
 import { CalcMatrix2D } from "../Math";
 
+export type DatasetVocabularyOptions = {
+  lowercase?: boolean;
+  metaToken?: string;
+};
+
 export class DatasetVocabulary {
   public vocabularySize = 0;
   public dataSize = 0;
   public data: string = "";
   public chars: string[];
+  public metaToken = "";
   protected _examples: Array<Array<CalcMatrix2D>> = [];
 
-  constructor(str: string) {
-    this.data = str.toLowerCase();
-    const chars = [...new Set(this.data.split("").sort())];
+  constructor(str: string, options: DatasetVocabularyOptions = {}) {
+    const lowercase = options.lowercase !== false;
+    this.data = lowercase ? str.toLowerCase() : str;
+    this.metaToken = options.metaToken ?? "";
+    // A meta token replaces the line break, the same way textgenrnn does.
+    // The raw text still contains newlines so lines can be split later.
+    const vocabularySource = this.metaToken ? this.data.replace(/\n/g, "") : this.data;
+    const chars = [...new Set(vocabularySource.split("").sort())];
+    if (this.metaToken && chars.indexOf(this.metaToken) < 0) {
+      chars.push(this.metaToken);
+    }
 
     this.chars = chars;
     this.dataSize = this.data.length;
@@ -69,6 +83,63 @@ export class DatasetVocabulary {
       }
       step(example, this._oneHot(this.data[start + tx], charIndices, this.chars.length));
     });
+  }
+
+  // Same next-token pairs as textgenrnn.generate_sequences_from_texts.
+  // Each line is wrapped as [<s>, ...chars, <s>]. end runs through 0..line.length.
+  // The context is the tokens before the target, capped at maxLength. Keras drops
+  // the leftmost token when that prefix is longer; there is no padding class here,
+  // so a short prefix is a short sequence. The callback owns both matrices.
+  loopLines(
+    step: (example: Array<CalcMatrix2D>, nextChar: CalcMatrix2D) => void,
+    maxLength = 40,
+    stride = 1,
+    shuffle = true,
+  ): void {
+    const indices = this.getCharIndices() as { [token: string]: number };
+    const width = this.chars.length;
+    const contextLength = maxLength > 0 ? maxLength : 1;
+    const stepSize = stride > 0 ? stride : 1;
+    const lines = this.data.split("\n").map((line) => this.wrapLine(line));
+    const jobs: Array<{ line: number; end: number }> = [];
+
+    lines.forEach((tokens, line) => {
+      const lastEnd = this.metaToken ? tokens.length - 2 : Math.max(0, tokens.length - 1);
+      for (let end = 0; end <= lastEnd; end += stepSize) {
+        const target = tokens[end + 1];
+        if (target === undefined || indices[target] === undefined) {
+          continue;
+        }
+        jobs.push({ line, end });
+      }
+    });
+
+    if (shuffle) {
+      for (let i = jobs.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const swap = jobs[i];
+        jobs[i] = jobs[j];
+        jobs[j] = swap;
+      }
+    }
+
+    jobs.forEach(({ line, end }) => {
+      const tokens = lines[line];
+      const start = Math.max(0, end - contextLength + 1);
+      const context = tokens.slice(start, end + 1);
+      step(
+        context.map((token) => this._oneHot(token, indices, width)),
+        this._oneHot(tokens[end + 1], indices, width),
+      );
+    });
+  }
+
+  protected wrapLine(line: string): string[] {
+    const chars = line.split("");
+    if (!this.metaToken) {
+      return chars;
+    }
+    return [this.metaToken, ...chars, this.metaToken];
   }
 
   vectorization(X: string[], Y: string[], nx: number = 40): [CalcMatrix2D[], CalcMatrix2D] {

@@ -63,10 +63,11 @@ var DatasetVocabularyBuilder = /*#__PURE__*/function () {
   return _createClass(DatasetVocabularyBuilder, null, [{
     key: "fromSource",
     value: function fromSource(sourcePromise) {
+      var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
       return new Promise(function (resolve) {
         sourcePromise.then(function (source) {
           var str = source.parse();
-          resolve(new _DatasetVocabulary__WEBPACK_IMPORTED_MODULE_0__.DatasetVocabulary(str));
+          resolve(new _DatasetVocabulary__WEBPACK_IMPORTED_MODULE_0__.DatasetVocabulary(str, options));
         });
       });
     }
@@ -398,13 +399,24 @@ function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e 
 
 var DatasetVocabulary = /*#__PURE__*/function () {
   function DatasetVocabulary(str) {
+    var _options$metaToken;
+    var options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
     _classCallCheck(this, DatasetVocabulary);
     _defineProperty(this, "vocabularySize", 0);
     _defineProperty(this, "dataSize", 0);
     _defineProperty(this, "data", "");
+    _defineProperty(this, "metaToken", "");
     _defineProperty(this, "_examples", []);
-    this.data = str.toLowerCase();
-    var chars = _toConsumableArray(new Set(this.data.split("").sort()));
+    var lowercase = options.lowercase !== false;
+    this.data = lowercase ? str.toLowerCase() : str;
+    this.metaToken = (_options$metaToken = options.metaToken) !== null && _options$metaToken !== void 0 ? _options$metaToken : "";
+    // A meta token replaces the line break, the same way textgenrnn does.
+    // The raw text still contains newlines so lines can be split later.
+    var vocabularySource = this.metaToken ? this.data.replace(/\n/g, "") : this.data;
+    var chars = _toConsumableArray(new Set(vocabularySource.split("").sort()));
+    if (this.metaToken && chars.indexOf(this.metaToken) < 0) {
+      chars.push(this.metaToken);
+    }
     this.chars = chars;
     this.dataSize = this.data.length;
     this.vocabularySize = chars.length;
@@ -463,10 +475,72 @@ var DatasetVocabulary = /*#__PURE__*/function () {
         step(example, _this._oneHot(_this.data[start + tx], charIndices, _this.chars.length));
       });
     }
+
+    // Same next-token pairs as textgenrnn.generate_sequences_from_texts.
+    // Each line is wrapped as [<s>, ...chars, <s>]. end runs through 0..line.length.
+    // The context is the tokens before the target, capped at maxLength. Keras drops
+    // the leftmost token when that prefix is longer; there is no padding class here,
+    // so a short prefix is a short sequence. The callback owns both matrices.
+  }, {
+    key: "loopLines",
+    value: function loopLines(step) {
+      var _this2 = this;
+      var maxLength = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 40;
+      var stride = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : 1;
+      var shuffle = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : true;
+      var indices = this.getCharIndices();
+      var width = this.chars.length;
+      var contextLength = maxLength > 0 ? maxLength : 1;
+      var stepSize = stride > 0 ? stride : 1;
+      var lines = this.data.split("\n").map(function (line) {
+        return _this2.wrapLine(line);
+      });
+      var jobs = [];
+      lines.forEach(function (tokens, line) {
+        var lastEnd = _this2.metaToken ? tokens.length - 2 : Math.max(0, tokens.length - 1);
+        for (var end = 0; end <= lastEnd; end += stepSize) {
+          var target = tokens[end + 1];
+          if (target === undefined || indices[target] === undefined) {
+            continue;
+          }
+          jobs.push({
+            line: line,
+            end: end
+          });
+        }
+      });
+      if (shuffle) {
+        for (var i = jobs.length - 1; i > 0; i -= 1) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var swap = jobs[i];
+          jobs[i] = jobs[j];
+          jobs[j] = swap;
+        }
+      }
+      jobs.forEach(function (_ref) {
+        var line = _ref.line,
+          end = _ref.end;
+        var tokens = lines[line];
+        var start = Math.max(0, end - contextLength + 1);
+        var context = tokens.slice(start, end + 1);
+        step(context.map(function (token) {
+          return _this2._oneHot(token, indices, width);
+        }), _this2._oneHot(tokens[end + 1], indices, width));
+      });
+    }
+  }, {
+    key: "wrapLine",
+    value: function wrapLine(line) {
+      var chars = line.split("");
+      if (!this.metaToken) {
+        return chars;
+      }
+      return [this.metaToken].concat(_toConsumableArray(chars), [this.metaToken]);
+    }
   }, {
     key: "vectorization",
     value: function vectorization(X, Y) {
-      var _this2 = this;
+      var _this3 = this;
       var nx = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : 40;
       var m = X.length;
       var x = new Array(m);
@@ -475,7 +549,7 @@ var DatasetVocabulary = /*#__PURE__*/function () {
       var xIndex = 0;
       var rowIndex = 0;
       X.forEach(function (sentence, _m) {
-        x[_m] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(sentence.length, _this2.chars.length).setZeros();
+        x[_m] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(sentence.length, _this3.chars.length).setZeros();
         sentence.split("").forEach(function (_char2, t) {
           x[_m].data[t][chars[_char2]] = 1;
           rowIndex++;
@@ -494,11 +568,11 @@ var DatasetVocabulary = /*#__PURE__*/function () {
   }, {
     key: "_createExampleMatrix",
     value: function _createExampleMatrix(example) {
-      var _this3 = this;
+      var _this4 = this;
       var charIndices = this.getCharIndices();
       var width = this.chars.length;
       return example.split("").map(function (ch) {
-        return _this3._oneHot(ch, charIndices, width);
+        return _this4._oneHot(ch, charIndices, width);
       });
     }
   }, {
@@ -516,7 +590,7 @@ var DatasetVocabulary = /*#__PURE__*/function () {
   }, {
     key: "getExamples",
     value: function getExamples() {
-      var _this4 = this;
+      var _this5 = this;
       if (this._examples.length > 0) {
         return this._examples;
       }
@@ -525,7 +599,7 @@ var DatasetVocabulary = /*#__PURE__*/function () {
       });
       var result = [];
       examples.forEach(function (example, index) {
-        result[index] = _this4._createExampleMatrix(example);
+        result[index] = _this5._createExampleMatrix(example);
       });
       return this._examples = result;
     }
@@ -5909,19 +5983,14 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
     _classCallCheck(this, VocabularyTrainer);
     return _callSuper(this, VocabularyTrainer, [network, optimizer, costFunction]);
   }
-
-  // Sequence models train on sliding windows of length 40.
-  // A dense head (textgenrnn) predicts the single character after each window.
   _inherits(VocabularyTrainer, _AbstractTrainer);
   return _createClass(VocabularyTrainer, [{
     key: "train",
-    value: function train(inputDataset) {
+    value: function train(inputDataset, tx, stride) {
       var vocabulary = inputDataset;
       if (typeof vocabulary.loop !== "function") {
         throw new Error("VocabularyTrainer.train expects a DatasetVocabulary.");
       }
-      var tx = 40;
-      var stride = 1;
       var network = this.network;
       var nextCharacter = this.network.getLastLayer().getType() === _types__WEBPACK_IMPORTED_MODULE_1__.LayerType.dense;
       var step = 0;
@@ -5936,13 +6005,6 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
         } else {
           step = this.trainSequence(vocabulary, network, tx, stride, iteration, step);
         }
-        if (this.verbose) {
-          console.log(network.sample(vocabulary));
-          network.save("dinos.json");
-        }
-      }
-      if (this.verbose) {
-        console.log(network.sample(vocabulary));
       }
       return this;
     }
@@ -5951,7 +6013,14 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
     value: function trainNextCharacter(vocabulary, network, tx, stride, iteration, step) {
       var _this = this;
       var smoothLoss = null;
-      vocabulary.loop(function (example, nextChar) {
+      // A "<s>" vocabulary is the textgenrnn head: one line at a time.
+      // tx is the maximum context, not a fixed window across the whole file.
+      var yieldExamples = vocabulary.metaToken ? function (callback) {
+        return vocabulary.loopLines(callback, tx, stride, true);
+      } : function (callback) {
+        return vocabulary.loop(callback, tx, stride, true);
+      };
+      yieldExamples(function (example, nextChar) {
         try {
           if (!nextChar) {
             throw new Error("VocabularyTrainer expected the character after the window.");
@@ -5975,7 +6044,7 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
             nextChar.destroy();
           }
         }
-      }, tx, stride, true);
+      });
       return step;
     }
   }, {

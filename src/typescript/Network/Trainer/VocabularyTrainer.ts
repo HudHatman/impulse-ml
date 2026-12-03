@@ -22,15 +22,11 @@ export class VocabularyTrainer extends AbstractTrainer {
     super(network, optimizer, costFunction);
   }
 
-  // Sequence models train on sliding windows of length 40.
-  // A dense head (textgenrnn) predicts the single character after each window.
-  train(inputDataset: DatasetVocabulary): AbstractTrainer {
+  train(inputDataset: DatasetVocabulary, tx: number, stride: number): AbstractTrainer {
     const vocabulary = inputDataset as DatasetVocabulary;
     if (typeof vocabulary.loop !== "function") {
       throw new Error("VocabularyTrainer.train expects a DatasetVocabulary.");
     }
-    const tx = 40;
-    const stride = 1;
 
     const network = this.network as unknown as SequenceNetwork;
     const nextCharacter = this.network.getLastLayer().getType() === LayerType.dense;
@@ -48,15 +44,6 @@ export class VocabularyTrainer extends AbstractTrainer {
       } else {
         step = this.trainSequence(vocabulary, network, tx, stride, iteration, step);
       }
-
-      if (this.verbose) {
-        console.log(network.sample(vocabulary));
-        network.save("dinos.json");
-      }
-    }
-
-    if (this.verbose) {
-      console.log(network.sample(vocabulary));
     }
 
     return this;
@@ -71,9 +58,17 @@ export class VocabularyTrainer extends AbstractTrainer {
     step: number,
   ): number {
     let smoothLoss: number | null = null;
+    // A "<s>" vocabulary is the textgenrnn head: one line at a time.
+    // tx is the maximum context, not a fixed window across the whole file.
+    const yieldExamples = vocabulary.metaToken
+      ? (
+          callback: (example: Array<CalcMatrix2D>, nextChar?: CalcMatrix2D) => void,
+        ) => vocabulary.loopLines(callback, tx, stride, true)
+      : (
+          callback: (example: Array<CalcMatrix2D>, nextChar?: CalcMatrix2D) => void,
+        ) => vocabulary.loop(callback, tx, stride, true);
 
-    vocabulary.loop(
-      (example, nextChar) => {
+    yieldExamples((example, nextChar) => {
         try {
           if (!nextChar) {
             throw new Error("VocabularyTrainer expected the character after the window.");
@@ -96,11 +91,7 @@ export class VocabularyTrainer extends AbstractTrainer {
             nextChar.destroy();
           }
         }
-      },
-      tx,
-      stride,
-      true,
-    );
+      });
 
     return step;
   }
