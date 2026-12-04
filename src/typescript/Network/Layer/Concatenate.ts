@@ -107,6 +107,12 @@ class ConcatenateLayer extends AbstractLayer {
 
   applyGradients(_learningRate: number): void {}
 
+  // Concatenated columns are copies. Backward reads the incoming gradient, not this sequence.
+  releaseOutputs(): void {
+    this.release(this.outputSequence);
+    this.outputSequence = [];
+  }
+
   build(_weights: any): void {}
 
   private concatColumns(parts: Array<CalcMatrix2D>): CalcMatrix2D {

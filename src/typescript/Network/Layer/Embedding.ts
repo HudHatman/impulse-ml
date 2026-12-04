@@ -81,8 +81,15 @@ class EmbeddingLayer extends AbstractLayer {
     Calc.instance(({ multiply, subtract }) => {
       const scaled = multiply(this.dW, learningRate);
       const updated = subtract(this.W, scaled);
+      scaled.destroy();
       this.W.replace(updated);
     });
+  }
+
+  // The sequence is only needed until this layer's backward finishes.
+  releaseOutputs(): void {
+    this.release(this.outputSequence);
+    this.outputSequence = [];
   }
 
   build(weights: any): void {

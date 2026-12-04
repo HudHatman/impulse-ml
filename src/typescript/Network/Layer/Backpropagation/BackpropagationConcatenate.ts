@@ -33,9 +33,11 @@ export class BackpropagationConcatenate extends AbstractBackPropagation {
     });
 
     if (previousGradient === null) {
+      parts.forEach((sequence) => sequence.forEach((matrix) => matrix.destroy()));
       throw new Error("ConcatenateLayer did not find the previous layer among its sources.");
     }
 
+    layer.releaseOutputs();
     return previousGradient;
   }
 }

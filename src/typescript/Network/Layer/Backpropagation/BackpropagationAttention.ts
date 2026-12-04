@@ -14,7 +14,7 @@ export class BackpropagationAttention extends AbstractBackPropagation {
     const attention = layer.attentionWeights;
     const upstream: number[] = new Array(steps);
 
-    return Calc.instance(({ dot, transpose, setZeros, multiply, add }) => {
+    const result = Calc.instance(({ dot, transpose, setZeros, multiply, add }) => {
       for (let t = 0; t < steps; t += 1) {
         const sigmaT = transpose(sigma);
         const score = dot(sigmaT, layer.inputSequence[t]);
@@ -47,5 +47,8 @@ export class BackpropagationAttention extends AbstractBackPropagation {
       }
       return result;
     });
+
+    layer.releaseActivations();
+    return result;
   }
 }

@@ -75,15 +75,7 @@ class RNNLayer extends AbstractLayer {
   }
 
   forward(input: Array<CalcMatrix2D>): Array<CalcMatrix2D> {
-    this.aCache.forEach((c: CalcMatrix2D) => {
-      c.destroy();
-    });
-    this.aCache = [];
-
-    this.yCache.forEach((c: CalcMatrix2D) => {
-      c.destroy();
-    });
-    this.yCache = [];
+    this.releaseCaches();
 
     Calc.instance(({ setZeros, dot, add, tanh, softmax }) => {
       this.aCache[0] = new CalcMatrix2D(this.getHeight(), 1).allocate();
@@ -113,12 +105,15 @@ class RNNLayer extends AbstractLayer {
     return this.yCache;
   }
 
-  activation(m: CalcMatrix2D): CalcMatrix2D {
-    Calc.instance(({ tanh }) => {
-      m = tanh(m);
-    });
+  releaseCaches(): void {
+    this.aCache.forEach((matrix) => matrix.destroy());
+    this.aCache = [];
+    this.yCache.forEach((matrix) => matrix.destroy());
+    this.yCache = [];
+  }
 
-    return m;
+  activation(m: CalcMatrix2D): CalcMatrix2D {
+    return Calc.instance(({ tanh }) => tanh(m));
   }
 
   getType(): LayerType {
@@ -195,14 +190,21 @@ class RNNLayer extends AbstractLayer {
           const recurrent = dot(this.Waa, a);
           const current = dot(this.Wax, x);
           const summed = add(recurrent, current);
+          recurrent.destroy();
+          current.destroy();
           const z = add(summed, this.ba);
+          summed.destroy();
           const nextA = tanh(z);
+          z.destroy();
 
           const projected = dot(this.Wya, nextA);
           const logits = add(projected, this.by);
+          projected.destroy();
           const distribution = softmax(logits);
           const values = Array.from(distribution.get());
+          distribution.destroy();
 
+          a.destroy();
           a = nextA;
 
           return values;

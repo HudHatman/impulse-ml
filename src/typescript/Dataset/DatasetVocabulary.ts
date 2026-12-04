@@ -94,7 +94,6 @@ export class DatasetVocabulary {
     step: (example: Array<CalcMatrix2D>, nextChar: CalcMatrix2D) => void,
     maxLength = 40,
     stride = 1,
-    shuffle = true,
   ): void {
     const indices = this.getCharIndices() as { [token: string]: number };
     const width = this.chars.length;
@@ -113,15 +112,6 @@ export class DatasetVocabulary {
         jobs.push({ line, end });
       }
     });
-
-    if (shuffle) {
-      for (let i = jobs.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        const swap = jobs[i];
-        jobs[i] = jobs[j];
-        jobs[j] = swap;
-      }
-    }
 
     jobs.forEach(({ line, end }) => {
       const tokens = lines[line];

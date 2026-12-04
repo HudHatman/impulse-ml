@@ -14,6 +14,7 @@ export class BackpropagationLSTM extends AbstractBackPropagation {
     const dANext = new CalcMatrix2D(layer.aCache[0].rows(), layer.aCache[0].cols()).allocate();
     const dCNext = new CalcMatrix2D(layer.cCache[0].rows(), layer.cCache[0].cols()).allocate();
 
+    try {
     Calc.instance(({ setZeros, add, dot, transpose, subtract, multiply, setMax, setMin, oneMinus }) => {
       const clip = (gradient: CalcMatrix2D) => {
         const lowerBounded = setMin(gradient, -5);
@@ -200,9 +201,11 @@ export class BackpropagationLSTM extends AbstractBackPropagation {
       clip(layer.dWya);
       clip(layer.dby);
     });
-
-    dANext.destroy();
-    dCNext.destroy();
+    } finally {
+      dANext.destroy();
+      dCNext.destroy();
+      layer.releaseCaches();
+    }
 
     return result;
   }

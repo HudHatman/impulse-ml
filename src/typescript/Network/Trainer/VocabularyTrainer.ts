@@ -63,7 +63,7 @@ export class VocabularyTrainer extends AbstractTrainer {
     const yieldExamples = vocabulary.metaToken
       ? (
           callback: (example: Array<CalcMatrix2D>, nextChar?: CalcMatrix2D) => void,
-        ) => vocabulary.loopLines(callback, tx, stride, true)
+        ) => vocabulary.loopLines(callback, tx, stride)
       : (
           callback: (example: Array<CalcMatrix2D>, nextChar?: CalcMatrix2D) => void,
         ) => vocabulary.loop(callback, tx, stride, true);
@@ -110,27 +110,24 @@ export class VocabularyTrainer extends AbstractTrainer {
     try {
       vocabulary.loop(
         (example) => {
-          try {
-            if (previous) {
-              const output = network.forward(previous) as Array<CalcMatrix2D>;
-              const loss = this.crossEntropy(output, previous);
-              smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
-              network.backward(previous, example, this.regularization);
-              this.applyStep(++step);
+          if (previous) {
+            const output = network.forward(previous) as Array<CalcMatrix2D>;
+            const loss = this.crossEntropy(output, previous);
+            smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
+            network.backward(previous, example, this.regularization);
+            this.applyStep(++step);
 
-              if (this.verbose && this.verboseStep > 0 && (step + 1) % this.verboseStep === 0) {
-                this.stepCallback({
-                  iteration,
-                  loss: smoothLoss,
-                });
-              }
+            if (this.verbose && this.verboseStep > 0 && (step + 1) % this.verboseStep === 0) {
+              this.stepCallback({
+                iteration,
+                loss: smoothLoss,
+              });
             }
-          } finally {
-            if (previous) {
-              previous.forEach((matrix) => matrix.destroy());
-            }
-            previous = example;
           }
+          if (previous) {
+            previous.forEach((matrix) => matrix.destroy());
+          }
+          previous = example;
         },
         tx,
         stride,

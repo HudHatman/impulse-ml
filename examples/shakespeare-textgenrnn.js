@@ -9,6 +9,12 @@ const {
 } = require("../dist/impulse-ml.dev.js");
 const path = require("path");
 
+const mem = () => {
+  for (const [key, value] of Object.entries(process.memoryUsage())) {
+    console.log(`Memory usage by ${key}, ${value / 1000000}MB `);
+  }
+};
+
 DatasetVocabularyBuilder.fromSource(
   DatasetVocabularyBuilderSourceTextFile.fromLocalFile(path.resolve(__dirname, "../data/shakespeare.txt")),
   { lowercase: false, metaToken: "<s>" },
@@ -41,6 +47,9 @@ DatasetVocabularyBuilder.fromSource(
   });
 
   const network = builder.getNetwork();
+
+  network.save("shakespeare.json");
+
   const trainer = new VocabularyTrainer(network, new OptimizerGradientDescent(), new CrossEntropyCost());
   trainer.setIterations(5);
   trainer.setLearningRate(0.01);
@@ -54,6 +63,8 @@ DatasetVocabularyBuilder.fromSource(
       maxLength: 100,
       returnAsList: true,
     })}\n---END SAMPLE.`);
+    network.save("shakespeare.json");
+    mem();
   });
   trainer.train(inputDataset, 100, 1);
 });

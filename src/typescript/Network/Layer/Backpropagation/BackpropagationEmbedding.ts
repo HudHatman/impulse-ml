@@ -33,6 +33,7 @@ export class BackpropagationEmbedding extends AbstractBackPropagation {
       }
     });
 
+    layer.releaseOutputs();
     return result;
   }
 }

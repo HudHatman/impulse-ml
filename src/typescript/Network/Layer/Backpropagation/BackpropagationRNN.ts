@@ -13,6 +13,7 @@ export class BackpropagationRNN extends AbstractBackPropagation {
     const result: Array<CalcMatrix2D> = [];
     const dANext = new CalcMatrix2D(layer.aCache[0].rows(), layer.aCache[0].cols()).allocate();
 
+    try {
     Calc.instance(({ setZeros, add, dot, transpose, subtract, multiply, setMax, setMin, oneMinus }) => {
       const clip = (gradient: CalcMatrix2D) => {
         const lowerBounded = setMin(gradient, -5);
@@ -38,36 +39,51 @@ export class BackpropagationRNN extends AbstractBackPropagation {
         const dWyaInc = dot(dy, aT);
         const dWyaNext = add(layer.dWya, dWyaInc);
         layer.dWya.replace(dWyaNext);
+        aT.destroy();
+        dWyaInc.destroy();
 
         const dbyNext = add(layer.dby, dy);
         layer.dby.replace(dbyNext);
 
         const wyaT = transpose(layer.Wya);
         const fromOutput = dot(wyaT, dy);
+        wyaT.destroy();
+        dy.destroy();
         const da = add(fromOutput, dANext);
+        fromOutput.destroy();
 
         const aSquared = multiply(layer.aCache[t + 1], layer.aCache[t + 1]);
         const oneMinusASquared = oneMinus(aSquared);
+        aSquared.destroy();
         const dtanh = multiply(da, oneMinusASquared);
+        da.destroy();
+        oneMinusASquared.destroy();
 
         const aPrevT = transpose(layer.aCache[t]);
         const dWaaInc = dot(dtanh, aPrevT);
         const dWaaNext = add(layer.dWaa, dWaaInc);
         layer.dWaa.replace(dWaaNext);
+        aPrevT.destroy();
+        dWaaInc.destroy();
 
         const xT = transpose(input[t]);
         const dWaxInc = dot(dtanh, xT);
         const dWaxNext = add(layer.dWax, dWaxInc);
         layer.dWax.replace(dWaxNext);
+        xT.destroy();
+        dWaxInc.destroy();
 
         const dbaNext = add(layer.dba, dtanh);
         layer.dba.replace(dbaNext);
 
         const waxT = transpose(layer.Wax);
         result[t] = dot(waxT, dtanh);
+        waxT.destroy();
 
         const waaT = transpose(layer.Waa);
         const daPrev = dot(waaT, dtanh);
+        waaT.destroy();
+        dtanh.destroy();
         dANext.replace(daPrev);
       }
 
@@ -77,6 +93,10 @@ export class BackpropagationRNN extends AbstractBackPropagation {
       clip(layer.dba);
       clip(layer.dby);
     });
+    } finally {
+      dANext.destroy();
+      layer.releaseCaches();
+    }
 
     return result;
   }

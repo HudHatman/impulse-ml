@@ -487,7 +487,6 @@ var DatasetVocabulary = /*#__PURE__*/function () {
       var _this2 = this;
       var maxLength = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 40;
       var stride = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : 1;
-      var shuffle = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : true;
       var indices = this.getCharIndices();
       var width = this.chars.length;
       var contextLength = maxLength > 0 ? maxLength : 1;
@@ -509,14 +508,6 @@ var DatasetVocabulary = /*#__PURE__*/function () {
           });
         }
       });
-      if (shuffle) {
-        for (var i = jobs.length - 1; i > 0; i -= 1) {
-          var j = Math.floor(Math.random() * (i + 1));
-          var swap = jobs[i];
-          jobs[i] = jobs[j];
-          jobs[j] = swap;
-        }
-      }
       jobs.forEach(function (_ref) {
         var line = _ref.line,
           end = _ref.end;
@@ -981,7 +972,9 @@ var Calc = /*#__PURE__*/function () {
           return result;
         },
         pow: function pow(m, _pow) {
-          new Calc().exec("algebra", "algebra_pow", false)([m, new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([_pow])]);
+          var exponent = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([_pow]);
+          new Calc().exec("algebra", "algebra_pow", false)([m, exponent]);
+          exponent.destroy();
           return m;
         },
         setZeros: function setZeros(m) {
@@ -1011,6 +1004,7 @@ var Calc = /*#__PURE__*/function () {
         setRandom: function setRandom(m, number) {
           var nb = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([number]);
           new Calc().exec("matrix", "matrix_set_random", false)([m, nb]);
+          nb.destroy();
           return m;
         },
         add: function add(m, n) {
@@ -1018,6 +1012,7 @@ var Calc = /*#__PURE__*/function () {
             var num = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([n]);
             var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
             new Calc().exec("algebra", "algebra_add_number", false)([m, num, result]);
+            num.destroy();
             return result;
           } else {
             if (m.rows() !== n.rows() || m.cols() !== n.cols()) {
@@ -1029,11 +1024,15 @@ var Calc = /*#__PURE__*/function () {
           }
         },
         leakyRelu: function leakyRelu(m, alpha) {
-          new Calc().exec("algebra", "algebra_leaky_relu", false)([m, new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([alpha])]);
+          var scale = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([alpha]);
+          new Calc().exec("algebra", "algebra_leaky_relu", false)([m, scale]);
+          scale.destroy();
           return m;
         },
         leakyReluBackPropagation: function leakyReluBackPropagation(m, alpha) {
-          new Calc().exec("algebra", "algebra_leaky_reluBackpropagation", false)([m, new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([alpha])]);
+          var scale = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([alpha]);
+          new Calc().exec("algebra", "algebra_leaky_reluBackpropagation", false)([m, scale]);
+          scale.destroy();
           return m;
         },
         subtract: function subtract(m, num) {
@@ -1041,6 +1040,7 @@ var Calc = /*#__PURE__*/function () {
           if (typeof num === "number") {
             var _num = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([num]);
             new Calc().exec("algebra", "algebra_subtract", false)([m, _num, result]);
+            _num.destroy();
           } else {
             if (m.rows() !== num.rows() || m.cols() !== num.cols()) {
               throw new Error("Subtract - dimension error");
@@ -1054,6 +1054,7 @@ var Calc = /*#__PURE__*/function () {
           if (typeof n === "number") {
             var _n = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([n]);
             new Calc().exec("algebra", "algebra_multiply_number", false)([m, _n, result]);
+            _n.destroy();
           } else {
             if (m.rows() !== n.rows() || m.cols() !== n.cols()) {
               throw new Error("Multiply - dimension error");
@@ -1076,6 +1077,7 @@ var Calc = /*#__PURE__*/function () {
           if (typeof nOrNumber === "number") {
             var num = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([nOrNumber]);
             new Calc().exec("algebra", "algebra_divide_number", false)([m, num]);
+            num.destroy();
             return m;
           } else {
             if (m.rows() !== nOrNumber.rows() || m.cols() !== nOrNumber.cols()) {
@@ -1100,12 +1102,16 @@ var Calc = /*#__PURE__*/function () {
         },
         row: function row(m, index) {
           var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(1, m.cols()).allocate();
-          new Calc().exec("matrix", "matrix_row", false)([m, new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([index]), result]);
+          var at = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([index]);
+          new Calc().exec("matrix", "matrix_row", false)([m, at, result]);
+          at.destroy();
           return result;
         },
         col: function col(m, index) {
           var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), 1).allocate();
-          new Calc().exec("matrix", "matrix_col", false)([m, new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([index]), result]);
+          var at = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([index]);
+          new Calc().exec("matrix", "matrix_col", false)([m, at, result]);
+          at.destroy();
           return result;
         },
         maxCoeff: function maxCoeff(m) {
@@ -1120,12 +1126,17 @@ var Calc = /*#__PURE__*/function () {
           var _numRows = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([numRows]);
           var _numCols = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([numCols]);
           new Calc().exec("matrix", "matrix_block", false)([m, _rowOffset, _colOffset, _numRows, _numCols, result]);
+          _rowOffset.destroy();
+          _colOffset.destroy();
+          _numRows.destroy();
+          _numCols.destroy();
           return result;
         },
         crossEntropyLoss: function crossEntropyLoss(correctOutput, predictions, epsilon) {
           var _epsilon = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([epsilon]);
           var result = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate();
           new Calc().exec("algebra", "algebra_cross_entropy_loss", false)([correctOutput, predictions, _epsilon], [result]);
+          _epsilon.destroy();
           return result;
         },
         adamOptimize: function adamOptimize(W, b, gW, gb, vW, vb, sW, sb, learningRate, beta1, beta2, epsilon, t) {
@@ -1149,18 +1160,25 @@ var Calc = /*#__PURE__*/function () {
           // Inputs
           [updatedW, updatedB, updatedVW, updatedVB, updatedSW, updatedSB] // Outputs
           );
+          _learningRate.destroy();
+          _beta1.destroy();
+          _beta2.destroy();
+          _epsilon.destroy();
+          _t.destroy();
           return [updatedW, updatedB, updatedVW, updatedVB, updatedSW, updatedSB];
         },
         setMin: function setMin(m, number) {
           var nb = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([number]);
           var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
           new Calc().exec("matrix", "matrix_set_min", false)([m, nb, result]);
+          nb.destroy();
           return result;
         },
         setMax: function setMax(m, number) {
           var nb = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([number]);
           var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
           new Calc().exec("matrix", "matrix_set_max", false)([m, nb, result]);
+          nb.destroy();
           return result;
         }
       };
@@ -2137,11 +2155,9 @@ var AbstractLayer1D = /*#__PURE__*/function (_AbstractLayer) {
       this.db.resize(this.getHeight(), 1);
       _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
         var setZeros = _ref.setZeros,
-          setRandom = _ref.setRandom,
-          add = _ref.add;
+          setRandom = _ref.setRandom;
         setRandom(_this2.W, Math.sqrt(6) / _this2.getWidth());
         setZeros(_this2.b);
-        add(_this2.b, 1.0);
         setZeros(_this2.gW);
         setZeros(_this2.gb);
         setZeros(_this2.sW);
@@ -2233,8 +2249,14 @@ var AbstractLayer1D = /*#__PURE__*/function (_AbstractLayer) {
       _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref4) {
         var subtract = _ref4.subtract,
           multiply = _ref4.multiply;
-        _this5.W = subtract(_this5.W, multiply(_this5.gW, learningRate));
-        _this5.b = subtract(_this5.b, multiply(_this5.gb, learningRate));
+        var scaledW = multiply(_this5.gW, learningRate);
+        var updatedW = subtract(_this5.W, scaledW);
+        scaledW.destroy();
+        _this5.W.replace(updatedW);
+        var scaledB = multiply(_this5.gb, learningRate);
+        var updatedB = subtract(_this5.b, scaledB);
+        scaledB.destroy();
+        _this5.b.replace(updatedB);
       });
     }
   }, {
@@ -2351,6 +2373,8 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
           var weightT = transpose(_this3.W);
           var logit = dot(weightT, token);
           var value = logit.get()[0];
+          weightT.destroy();
+          logit.destroy();
           return value;
         });
       });
@@ -2364,6 +2388,7 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
       this.attentionWeights = shifted.map(function (value) {
         return value / normalizer;
       });
+      this.A.destroy();
       var accumulated = null;
       _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref3) {
         var add = _ref3.add,
@@ -2375,9 +2400,14 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
             return;
           }
           var next = add(accumulated, weighted);
+          accumulated.destroy();
+          weighted.destroy();
           accumulated = next;
         });
       });
+      if (accumulated === null) {
+        throw new Error("AttentionWeightedAverageLayer received an empty sequence.");
+      }
       this.A = accumulated;
       return this.A;
     }
@@ -2431,6 +2461,15 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
     value: function penalty() {
       return new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([0]);
     }
+
+    // Context vector is consumed by the following dense layer before this backward runs.
+    // inputSequence belongs to the previous layer, so only the reference is dropped.
+  }, {
+    key: "releaseActivations",
+    value: function releaseActivations() {
+      this.A.destroy();
+      this.inputSequence = [];
+    }
   }, {
     key: "applyGradients",
     value: function applyGradients(learningRate) {
@@ -2440,6 +2479,7 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
           subtract = _ref4.subtract;
         var scaled = multiply(_this4.dW, learningRate);
         var updated = subtract(_this4.W, scaled);
+        scaled.destroy();
         _this4.W.replace(updated);
       });
     }
@@ -2532,7 +2572,11 @@ var Backpropagation1Dto1D = /*#__PURE__*/function (_AbstractBackPropagat) {
         if (isLastLayer) {
           dZ = subtract(layer.A, sigma);
         } else {
-          dZ = multiply(sigma, layer.derivative(layer.Z));
+          var deriv = layer.derivative(layer.Z);
+          dZ = multiply(sigma, deriv);
+          if (deriv !== layer.Z) {
+            deriv.destroy();
+          }
         }
         var previousT = transpose(previousActivations);
         layer.gW.replace(divide(dot(dZ, previousT), numberOfExamples));
@@ -2589,7 +2633,7 @@ var BackpropagationAttention = /*#__PURE__*/function (_AbstractBackPropagat) {
       var steps = layer.inputSequence.length;
       var attention = layer.attentionWeights;
       var upstream = new Array(steps);
-      return _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
+      var result = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
         var dot = _ref.dot,
           transpose = _ref.transpose,
           setZeros = _ref.setZeros,
@@ -2626,6 +2670,8 @@ var BackpropagationAttention = /*#__PURE__*/function (_AbstractBackPropagat) {
         }
         return result;
       });
+      layer.releaseActivations();
+      return result;
     }
   }]);
 }(_AbstractBackpropagation__WEBPACK_IMPORTED_MODULE_0__.AbstractBackPropagation);
@@ -2691,8 +2737,14 @@ var BackpropagationConcatenate = /*#__PURE__*/function (_AbstractBackPropagat) {
         source.extraSigma = parts[sourceIndex];
       });
       if (previousGradient === null) {
+        parts.forEach(function (sequence) {
+          return sequence.forEach(function (matrix) {
+            return matrix.destroy();
+          });
+        });
         throw new Error("ConcatenateLayer did not find the previous layer among its sources.");
       }
+      layer.releaseOutputs();
       return previousGradient;
     }
   }]);
@@ -2758,6 +2810,7 @@ var BackpropagationEmbedding = /*#__PURE__*/function (_AbstractBackPropagat) {
           weightT.destroy();
         }
       });
+      layer.releaseOutputs();
       return result;
     }
   }]);
@@ -2860,175 +2913,179 @@ var BackpropagationLSTM = /*#__PURE__*/function (_AbstractBackPropagat) {
       var result = [];
       var dANext = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(layer.aCache[0].rows(), layer.aCache[0].cols()).allocate();
       var dCNext = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(layer.cCache[0].rows(), layer.cCache[0].cols()).allocate();
-      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
-        var setZeros = _ref.setZeros,
-          add = _ref.add,
-          dot = _ref.dot,
-          transpose = _ref.transpose,
-          subtract = _ref.subtract,
-          multiply = _ref.multiply,
-          setMax = _ref.setMax,
-          setMin = _ref.setMin,
-          oneMinus = _ref.oneMinus;
-        var clip = function clip(gradient) {
-          var lowerBounded = setMin(gradient, -5);
-          var clipped = setMax(lowerBounded, 5);
-          lowerBounded.destroy();
-          gradient.replace(clipped);
-        };
-        var accumulate = function accumulate(target, increment) {
-          var next = add(target, increment);
-          target.replace(next);
-        };
-        var sumAll = function sumAll(parts) {
-          var acc = parts[0];
-          for (var i = 1; i < parts.length; i++) {
-            var next = add(acc, parts[i]);
-            acc.destroy();
-            parts[i].destroy();
-            acc = next;
-          }
-          return acc;
-        };
-
-        // dz is the pre-activation gradient of one gate. Accumulates dW, db and returns dx, da_prev.
-        var propagateGate = function propagateGate(dz, weightX, weightA, gradX, gradA, gradB, x, aPrev) {
-          var xT = transpose(x);
-          var dWeightX = dot(dz, xT);
-          xT.destroy();
-          accumulate(gradX, dWeightX);
-          dWeightX.destroy();
-          var aT = transpose(aPrev);
-          var dWeightA = dot(dz, aT);
-          aT.destroy();
-          accumulate(gradA, dWeightA);
-          dWeightA.destroy();
-          var updatedBias = add(gradB, dz);
-          gradB.replace(updatedBias);
-          var weightXT = transpose(weightX);
-          var dx = dot(weightXT, dz);
-          weightXT.destroy();
-          var weightAT = transpose(weightA);
-          var da = dot(weightAT, dz);
-          weightAT.destroy();
-          dz.destroy();
-          return {
-            dx: dx,
-            da: da
+      try {
+        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
+          var setZeros = _ref.setZeros,
+            add = _ref.add,
+            dot = _ref.dot,
+            transpose = _ref.transpose,
+            subtract = _ref.subtract,
+            multiply = _ref.multiply,
+            setMax = _ref.setMax,
+            setMin = _ref.setMin,
+            oneMinus = _ref.oneMinus;
+          var clip = function clip(gradient) {
+            var lowerBounded = setMin(gradient, -5);
+            var clipped = setMax(lowerBounded, 5);
+            lowerBounded.destroy();
+            gradient.replace(clipped);
           };
-        };
-        setZeros(dANext);
-        setZeros(dCNext);
-        setZeros(layer.dWfx);
-        setZeros(layer.dWfa);
-        setZeros(layer.dbf);
-        setZeros(layer.dWix);
-        setZeros(layer.dWia);
-        setZeros(layer.dbi);
-        setZeros(layer.dWcx);
-        setZeros(layer.dWca);
-        setZeros(layer.dbc);
-        setZeros(layer.dWox);
-        setZeros(layer.dWoa);
-        setZeros(layer.dbo);
-        setZeros(layer.dWya);
-        setZeros(layer.dby);
-        for (var t = input.length - 1; t >= 0; --t) {
-          if (!sigma || sigma[t] == null) {
-            throw new Error("LSTM backward is missing a target at timestep ".concat(t, "."));
+          var accumulate = function accumulate(target, increment) {
+            var next = add(target, increment);
+            target.replace(next);
+          };
+          var sumAll = function sumAll(parts) {
+            var acc = parts[0];
+            for (var i = 1; i < parts.length; i++) {
+              var next = add(acc, parts[i]);
+              acc.destroy();
+              parts[i].destroy();
+              acc = next;
+            }
+            return acc;
+          };
+
+          // dz is the pre-activation gradient of one gate. Accumulates dW, db and returns dx, da_prev.
+          var propagateGate = function propagateGate(dz, weightX, weightA, gradX, gradA, gradB, x, aPrev) {
+            var xT = transpose(x);
+            var dWeightX = dot(dz, xT);
+            xT.destroy();
+            accumulate(gradX, dWeightX);
+            dWeightX.destroy();
+            var aT = transpose(aPrev);
+            var dWeightA = dot(dz, aT);
+            aT.destroy();
+            accumulate(gradA, dWeightA);
+            dWeightA.destroy();
+            var updatedBias = add(gradB, dz);
+            gradB.replace(updatedBias);
+            var weightXT = transpose(weightX);
+            var dx = dot(weightXT, dz);
+            weightXT.destroy();
+            var weightAT = transpose(weightA);
+            var da = dot(weightAT, dz);
+            weightAT.destroy();
+            dz.destroy();
+            return {
+              dx: dx,
+              da: da
+            };
+          };
+          setZeros(dANext);
+          setZeros(dCNext);
+          setZeros(layer.dWfx);
+          setZeros(layer.dWfa);
+          setZeros(layer.dbf);
+          setZeros(layer.dWix);
+          setZeros(layer.dWia);
+          setZeros(layer.dbi);
+          setZeros(layer.dWcx);
+          setZeros(layer.dWca);
+          setZeros(layer.dbc);
+          setZeros(layer.dWox);
+          setZeros(layer.dWoa);
+          setZeros(layer.dbo);
+          setZeros(layer.dWya);
+          setZeros(layer.dby);
+          for (var t = input.length - 1; t >= 0; --t) {
+            if (!sigma || sigma[t] == null) {
+              throw new Error("LSTM backward is missing a target at timestep ".concat(t, "."));
+            }
+            var x = layer.xCache.length > 0 ? layer.xCache[t] : input[t];
+            var da = void 0;
+            if (layer.returnsHiddenState()) {
+              da = add(sigma[t], dANext);
+            } else {
+              var dy = subtract(layer.yCache[t], sigma[t]);
+              var hiddenT = transpose(layer.aCache[t + 1]);
+              var dWeightY = dot(dy, hiddenT);
+              hiddenT.destroy();
+              accumulate(layer.dWya, dWeightY);
+              dWeightY.destroy();
+              var dby = add(layer.dby, dy);
+              layer.dby.replace(dby);
+              var wyaT = transpose(layer.Wya);
+              var fromOutput = dot(wyaT, dy);
+              wyaT.destroy();
+              dy.destroy();
+              da = add(fromOutput, dANext);
+              fromOutput.destroy();
+            }
+            var tanhC = layer.tanhCCache[t];
+            var o = layer.oCache[t];
+            var iGate = layer.iCache[t];
+            var f = layer.fCache[t];
+            var g = layer.gCache[t];
+            var cPrev = layer.cCache[t];
+            var aPrev = layer.aCache[t];
+            var doRaw = multiply(da, tanhC);
+            var oneMinusO = oneMinus(o);
+            var oDeriv = multiply(o, oneMinusO);
+            oneMinusO.destroy();
+            var dzo = multiply(doRaw, oDeriv);
+            doRaw.destroy();
+            oDeriv.destroy();
+            var dtanhC = multiply(da, o);
+            var tanhCSq = multiply(tanhC, tanhC);
+            var oneMinusTanhSq = oneMinus(tanhCSq);
+            tanhCSq.destroy();
+            var dcFromHidden = multiply(dtanhC, oneMinusTanhSq);
+            dtanhC.destroy();
+            oneMinusTanhSq.destroy();
+            var dc = add(dcFromHidden, dCNext);
+            dcFromHidden.destroy();
+            da.destroy();
+            var dfRaw = multiply(dc, cPrev);
+            var oneMinusF = oneMinus(f);
+            var fDeriv = multiply(f, oneMinusF);
+            oneMinusF.destroy();
+            var dzf = multiply(dfRaw, fDeriv);
+            dfRaw.destroy();
+            fDeriv.destroy();
+            var diRaw = multiply(dc, g);
+            var oneMinusI = oneMinus(iGate);
+            var iDeriv = multiply(iGate, oneMinusI);
+            oneMinusI.destroy();
+            var dzi = multiply(diRaw, iDeriv);
+            diRaw.destroy();
+            iDeriv.destroy();
+            var dgRaw = multiply(dc, iGate);
+            var gSq = multiply(g, g);
+            var oneMinusGSq = oneMinus(gSq);
+            gSq.destroy();
+            var dzg = multiply(dgRaw, oneMinusGSq);
+            dgRaw.destroy();
+            oneMinusGSq.destroy();
+            var dcPrev = multiply(dc, f);
+            dCNext.replace(dcPrev);
+            dc.destroy();
+            var forget = propagateGate(dzf, layer.Wfx, layer.Wfa, layer.dWfx, layer.dWfa, layer.dbf, x, aPrev);
+            var inputGate = propagateGate(dzi, layer.Wix, layer.Wia, layer.dWix, layer.dWia, layer.dbi, x, aPrev);
+            var candidate = propagateGate(dzg, layer.Wcx, layer.Wca, layer.dWcx, layer.dWca, layer.dbc, x, aPrev);
+            var outputGate = propagateGate(dzo, layer.Wox, layer.Woa, layer.dWox, layer.dWoa, layer.dbo, x, aPrev);
+            dANext.replace(sumAll([forget.da, inputGate.da, candidate.da, outputGate.da]));
+            result[t] = sumAll([forget.dx, inputGate.dx, candidate.dx, outputGate.dx]);
           }
-          var x = layer.xCache.length > 0 ? layer.xCache[t] : input[t];
-          var da = void 0;
-          if (layer.returnsHiddenState()) {
-            da = add(sigma[t], dANext);
-          } else {
-            var dy = subtract(layer.yCache[t], sigma[t]);
-            var hiddenT = transpose(layer.aCache[t + 1]);
-            var dWeightY = dot(dy, hiddenT);
-            hiddenT.destroy();
-            accumulate(layer.dWya, dWeightY);
-            dWeightY.destroy();
-            var dby = add(layer.dby, dy);
-            layer.dby.replace(dby);
-            var wyaT = transpose(layer.Wya);
-            var fromOutput = dot(wyaT, dy);
-            wyaT.destroy();
-            dy.destroy();
-            da = add(fromOutput, dANext);
-            fromOutput.destroy();
-          }
-          var tanhC = layer.tanhCCache[t];
-          var o = layer.oCache[t];
-          var iGate = layer.iCache[t];
-          var f = layer.fCache[t];
-          var g = layer.gCache[t];
-          var cPrev = layer.cCache[t];
-          var aPrev = layer.aCache[t];
-          var doRaw = multiply(da, tanhC);
-          var oneMinusO = oneMinus(o);
-          var oDeriv = multiply(o, oneMinusO);
-          oneMinusO.destroy();
-          var dzo = multiply(doRaw, oDeriv);
-          doRaw.destroy();
-          oDeriv.destroy();
-          var dtanhC = multiply(da, o);
-          var tanhCSq = multiply(tanhC, tanhC);
-          var oneMinusTanhSq = oneMinus(tanhCSq);
-          tanhCSq.destroy();
-          var dcFromHidden = multiply(dtanhC, oneMinusTanhSq);
-          dtanhC.destroy();
-          oneMinusTanhSq.destroy();
-          var dc = add(dcFromHidden, dCNext);
-          dcFromHidden.destroy();
-          da.destroy();
-          var dfRaw = multiply(dc, cPrev);
-          var oneMinusF = oneMinus(f);
-          var fDeriv = multiply(f, oneMinusF);
-          oneMinusF.destroy();
-          var dzf = multiply(dfRaw, fDeriv);
-          dfRaw.destroy();
-          fDeriv.destroy();
-          var diRaw = multiply(dc, g);
-          var oneMinusI = oneMinus(iGate);
-          var iDeriv = multiply(iGate, oneMinusI);
-          oneMinusI.destroy();
-          var dzi = multiply(diRaw, iDeriv);
-          diRaw.destroy();
-          iDeriv.destroy();
-          var dgRaw = multiply(dc, iGate);
-          var gSq = multiply(g, g);
-          var oneMinusGSq = oneMinus(gSq);
-          gSq.destroy();
-          var dzg = multiply(dgRaw, oneMinusGSq);
-          dgRaw.destroy();
-          oneMinusGSq.destroy();
-          var dcPrev = multiply(dc, f);
-          dCNext.replace(dcPrev);
-          dc.destroy();
-          var forget = propagateGate(dzf, layer.Wfx, layer.Wfa, layer.dWfx, layer.dWfa, layer.dbf, x, aPrev);
-          var inputGate = propagateGate(dzi, layer.Wix, layer.Wia, layer.dWix, layer.dWia, layer.dbi, x, aPrev);
-          var candidate = propagateGate(dzg, layer.Wcx, layer.Wca, layer.dWcx, layer.dWca, layer.dbc, x, aPrev);
-          var outputGate = propagateGate(dzo, layer.Wox, layer.Woa, layer.dWox, layer.dWoa, layer.dbo, x, aPrev);
-          dANext.replace(sumAll([forget.da, inputGate.da, candidate.da, outputGate.da]));
-          result[t] = sumAll([forget.dx, inputGate.dx, candidate.dx, outputGate.dx]);
-        }
-        clip(layer.dWfx);
-        clip(layer.dWfa);
-        clip(layer.dbf);
-        clip(layer.dWix);
-        clip(layer.dWia);
-        clip(layer.dbi);
-        clip(layer.dWcx);
-        clip(layer.dWca);
-        clip(layer.dbc);
-        clip(layer.dWox);
-        clip(layer.dWoa);
-        clip(layer.dbo);
-        clip(layer.dWya);
-        clip(layer.dby);
-      });
-      dANext.destroy();
-      dCNext.destroy();
+          clip(layer.dWfx);
+          clip(layer.dWfa);
+          clip(layer.dbf);
+          clip(layer.dWix);
+          clip(layer.dWia);
+          clip(layer.dbi);
+          clip(layer.dWcx);
+          clip(layer.dWca);
+          clip(layer.dbc);
+          clip(layer.dWox);
+          clip(layer.dWoa);
+          clip(layer.dbo);
+          clip(layer.dWya);
+          clip(layer.dby);
+        });
+      } finally {
+        dANext.destroy();
+        dCNext.destroy();
+        layer.releaseCaches();
+      }
       return result;
     }
   }]);
@@ -3074,67 +3131,87 @@ var BackpropagationRNN = /*#__PURE__*/function (_AbstractBackPropagat) {
     value: function propagate(input, numberOfExamples, layer, sigma, isLastLayer) {
       var result = [];
       var dANext = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(layer.aCache[0].rows(), layer.aCache[0].cols()).allocate();
-      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
-        var setZeros = _ref.setZeros,
-          add = _ref.add,
-          dot = _ref.dot,
-          transpose = _ref.transpose,
-          subtract = _ref.subtract,
-          multiply = _ref.multiply,
-          setMax = _ref.setMax,
-          setMin = _ref.setMin,
-          oneMinus = _ref.oneMinus;
-        var clip = function clip(gradient) {
-          var lowerBounded = setMin(gradient, -5);
-          var clipped = setMax(lowerBounded, 5);
-          lowerBounded.destroy();
-          gradient.replace(clipped);
-        };
-        setZeros(dANext);
-        setZeros(layer.dWax);
-        setZeros(layer.dWaa);
-        setZeros(layer.dWya);
-        setZeros(layer.dba);
-        setZeros(layer.dby);
-        for (var t = input.length - 1; t >= 0; --t) {
-          if (!sigma || sigma[t] == null) {
-            throw new Error("RNN backward is missing a target at timestep ".concat(t, "."));
+      try {
+        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
+          var setZeros = _ref.setZeros,
+            add = _ref.add,
+            dot = _ref.dot,
+            transpose = _ref.transpose,
+            subtract = _ref.subtract,
+            multiply = _ref.multiply,
+            setMax = _ref.setMax,
+            setMin = _ref.setMin,
+            oneMinus = _ref.oneMinus;
+          var clip = function clip(gradient) {
+            var lowerBounded = setMin(gradient, -5);
+            var clipped = setMax(lowerBounded, 5);
+            lowerBounded.destroy();
+            gradient.replace(clipped);
+          };
+          setZeros(dANext);
+          setZeros(layer.dWax);
+          setZeros(layer.dWaa);
+          setZeros(layer.dWya);
+          setZeros(layer.dba);
+          setZeros(layer.dby);
+          for (var t = input.length - 1; t >= 0; --t) {
+            if (!sigma || sigma[t] == null) {
+              throw new Error("RNN backward is missing a target at timestep ".concat(t, "."));
+            }
+            var dy = subtract(layer.yCache[t], sigma[t]);
+            var aT = transpose(layer.aCache[t + 1]);
+            var dWyaInc = dot(dy, aT);
+            var dWyaNext = add(layer.dWya, dWyaInc);
+            layer.dWya.replace(dWyaNext);
+            aT.destroy();
+            dWyaInc.destroy();
+            var dbyNext = add(layer.dby, dy);
+            layer.dby.replace(dbyNext);
+            var wyaT = transpose(layer.Wya);
+            var fromOutput = dot(wyaT, dy);
+            wyaT.destroy();
+            dy.destroy();
+            var da = add(fromOutput, dANext);
+            fromOutput.destroy();
+            var aSquared = multiply(layer.aCache[t + 1], layer.aCache[t + 1]);
+            var oneMinusASquared = oneMinus(aSquared);
+            aSquared.destroy();
+            var dtanh = multiply(da, oneMinusASquared);
+            da.destroy();
+            oneMinusASquared.destroy();
+            var aPrevT = transpose(layer.aCache[t]);
+            var dWaaInc = dot(dtanh, aPrevT);
+            var dWaaNext = add(layer.dWaa, dWaaInc);
+            layer.dWaa.replace(dWaaNext);
+            aPrevT.destroy();
+            dWaaInc.destroy();
+            var xT = transpose(input[t]);
+            var dWaxInc = dot(dtanh, xT);
+            var dWaxNext = add(layer.dWax, dWaxInc);
+            layer.dWax.replace(dWaxNext);
+            xT.destroy();
+            dWaxInc.destroy();
+            var dbaNext = add(layer.dba, dtanh);
+            layer.dba.replace(dbaNext);
+            var waxT = transpose(layer.Wax);
+            result[t] = dot(waxT, dtanh);
+            waxT.destroy();
+            var waaT = transpose(layer.Waa);
+            var daPrev = dot(waaT, dtanh);
+            waaT.destroy();
+            dtanh.destroy();
+            dANext.replace(daPrev);
           }
-          var dy = subtract(layer.yCache[t], sigma[t]);
-          var aT = transpose(layer.aCache[t + 1]);
-          var dWyaInc = dot(dy, aT);
-          var dWyaNext = add(layer.dWya, dWyaInc);
-          layer.dWya.replace(dWyaNext);
-          var dbyNext = add(layer.dby, dy);
-          layer.dby.replace(dbyNext);
-          var wyaT = transpose(layer.Wya);
-          var fromOutput = dot(wyaT, dy);
-          var da = add(fromOutput, dANext);
-          var aSquared = multiply(layer.aCache[t + 1], layer.aCache[t + 1]);
-          var oneMinusASquared = oneMinus(aSquared);
-          var dtanh = multiply(da, oneMinusASquared);
-          var aPrevT = transpose(layer.aCache[t]);
-          var dWaaInc = dot(dtanh, aPrevT);
-          var dWaaNext = add(layer.dWaa, dWaaInc);
-          layer.dWaa.replace(dWaaNext);
-          var xT = transpose(input[t]);
-          var dWaxInc = dot(dtanh, xT);
-          var dWaxNext = add(layer.dWax, dWaxInc);
-          layer.dWax.replace(dWaxNext);
-          var dbaNext = add(layer.dba, dtanh);
-          layer.dba.replace(dbaNext);
-          var waxT = transpose(layer.Wax);
-          result[t] = dot(waxT, dtanh);
-          var waaT = transpose(layer.Waa);
-          var daPrev = dot(waaT, dtanh);
-          dANext.replace(daPrev);
-        }
-        clip(layer.dWax);
-        clip(layer.dWya);
-        clip(layer.dWaa);
-        clip(layer.dba);
-        clip(layer.dby);
-      });
+          clip(layer.dWax);
+          clip(layer.dWya);
+          clip(layer.dWaa);
+          clip(layer.dba);
+          clip(layer.dby);
+        });
+      } finally {
+        dANext.destroy();
+        layer.releaseCaches();
+      }
       return result;
     }
   }]);
@@ -3311,6 +3388,14 @@ var ConcatenateLayer = /*#__PURE__*/function (_AbstractLayer) {
   }, {
     key: "applyGradients",
     value: function applyGradients(_learningRate) {}
+
+    // Concatenated columns are copies. Backward reads the incoming gradient, not this sequence.
+  }, {
+    key: "releaseOutputs",
+    value: function releaseOutputs() {
+      this.release(this.outputSequence);
+      this.outputSequence = [];
+    }
   }, {
     key: "build",
     value: function build(_weights) {}
@@ -3551,8 +3636,17 @@ var EmbeddingLayer = /*#__PURE__*/function (_AbstractLayer) {
           subtract = _ref3.subtract;
         var scaled = multiply(_this4.dW, learningRate);
         var updated = subtract(_this4.W, scaled);
+        scaled.destroy();
         _this4.W.replace(updated);
       });
+    }
+
+    // The sequence is only needed until this layer's backward finishes.
+  }, {
+    key: "releaseOutputs",
+    value: function releaseOutputs() {
+      this.release(this.outputSequence);
+      this.outputSequence = [];
     }
   }, {
     key: "build",
@@ -3731,15 +3825,8 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
     key: "forward",
     value: function forward(input) {
       var _this3 = this;
+      this.releaseCaches();
       this.xCache = input;
-      this.aCache = this.release(this.aCache);
-      this.cCache = this.release(this.cCache);
-      this.fCache = this.release(this.fCache);
-      this.iCache = this.release(this.iCache);
-      this.gCache = this.release(this.gCache);
-      this.oCache = this.release(this.oCache);
-      this.tanhCCache = this.release(this.tanhCCache);
-      this.yCache = this.release(this.yCache);
       _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (ops) {
         _this3.aCache[0] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(_this3.getHeight(), 1).allocate();
         _this3.cCache[0] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(_this3.getHeight(), 1).allocate();
@@ -3756,6 +3843,8 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
           _this3.aCache[t + 1] = step.a;
           if (!_this3.returnHidden && step.y) {
             _this3.yCache[t] = step.y;
+          } else if (step.y) {
+            step.y.destroy();
           }
         }
       });
@@ -3941,6 +4030,22 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
         o: o,
         tanhC: tanhC
       };
+    }
+
+    // Drops the sequence kept for backward. xCache is only a reference to the caller input.
+  }, {
+    key: "releaseCaches",
+    value: function releaseCaches() {
+      this.aCache = this.release(this.aCache);
+      this.cCache = this.release(this.cCache);
+      this.fCache = this.release(this.fCache);
+      this.iCache = this.release(this.iCache);
+      this.gCache = this.release(this.gCache);
+      this.oCache = this.release(this.oCache);
+      this.tanhCCache = this.release(this.tanhCCache);
+      this.yCache = this.release(this.yCache);
+      this.outputSequence = [];
+      this.xCache = [];
     }
   }, {
     key: "release",
@@ -4254,14 +4359,7 @@ var RNNLayer = /*#__PURE__*/function (_AbstractLayer) {
     key: "forward",
     value: function forward(input) {
       var _this3 = this;
-      this.aCache.forEach(function (c) {
-        c.destroy();
-      });
-      this.aCache = [];
-      this.yCache.forEach(function (c) {
-        c.destroy();
-      });
-      this.yCache = [];
+      this.releaseCaches();
       _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref2) {
         var setZeros = _ref2.setZeros,
           dot = _ref2.dot,
@@ -4289,13 +4387,24 @@ var RNNLayer = /*#__PURE__*/function (_AbstractLayer) {
       return this.yCache;
     }
   }, {
+    key: "releaseCaches",
+    value: function releaseCaches() {
+      this.aCache.forEach(function (matrix) {
+        return matrix.destroy();
+      });
+      this.aCache = [];
+      this.yCache.forEach(function (matrix) {
+        return matrix.destroy();
+      });
+      this.yCache = [];
+    }
+  }, {
     key: "activation",
     value: function activation(m) {
-      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref3) {
+      return _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref3) {
         var tanh = _ref3.tanh;
-        m = tanh(m);
+        return tanh(m);
       });
-      return m;
     }
   }, {
     key: "getType",
@@ -4387,12 +4496,19 @@ var RNNLayer = /*#__PURE__*/function (_AbstractLayer) {
             var recurrent = dot(_this5.Waa, a);
             var current = dot(_this5.Wax, x);
             var summed = add(recurrent, current);
+            recurrent.destroy();
+            current.destroy();
             var z = add(summed, _this5.ba);
+            summed.destroy();
             var nextA = tanh(z);
+            z.destroy();
             var projected = dot(_this5.Wya, nextA);
             var logits = add(projected, _this5.by);
+            projected.destroy();
             var distribution = softmax(logits);
             var values = Array.from(distribution.get());
+            distribution.destroy();
+            a.destroy();
             a = nextA;
             return values;
           });
@@ -4764,7 +4880,14 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
       for (var i = this.layers.length - 1; i >= 0; i -= 1) {
         var layer = this.layers[i];
         var isLastLayer = i === this.layers.length - 1;
-        currentSigma = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer);
+        var next = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer);
+        if (currentSigma !== sigma && currentSigma !== next) {
+          currentSigma.destroy();
+        }
+        currentSigma = next;
+      }
+      if (currentSigma !== sigma) {
+        currentSigma.destroy();
       }
     }
   }, {
@@ -5220,6 +5343,7 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
           if (err) {
             console.error(err);
             reject();
+            return;
           }
           resolve(result);
         });
@@ -6016,7 +6140,7 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
       // A "<s>" vocabulary is the textgenrnn head: one line at a time.
       // tx is the maximum context, not a fixed window across the whole file.
       var yieldExamples = vocabulary.metaToken ? function (callback) {
-        return vocabulary.loopLines(callback, tx, stride, true);
+        return vocabulary.loopLines(callback, tx, stride);
       } : function (callback) {
         return vocabulary.loop(callback, tx, stride, true);
       };
@@ -6055,28 +6179,25 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
       var previous = null;
       try {
         vocabulary.loop(function (example) {
-          try {
-            if (previous) {
-              var output = network.forward(previous);
-              var loss = _this2.crossEntropy(output, previous);
-              smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
-              network.backward(previous, example, _this2.regularization);
-              _this2.applyStep(++step);
-              if (_this2.verbose && _this2.verboseStep > 0 && (step + 1) % _this2.verboseStep === 0) {
-                _this2.stepCallback({
-                  iteration: iteration,
-                  loss: smoothLoss
-                });
-              }
-            }
-          } finally {
-            if (previous) {
-              previous.forEach(function (matrix) {
-                return matrix.destroy();
+          if (previous) {
+            var output = network.forward(previous);
+            var loss = _this2.crossEntropy(output, previous);
+            smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
+            network.backward(previous, example, _this2.regularization);
+            _this2.applyStep(++step);
+            if (_this2.verbose && _this2.verboseStep > 0 && (step + 1) % _this2.verboseStep === 0) {
+              _this2.stepCallback({
+                iteration: iteration,
+                loss: smoothLoss
               });
             }
-            previous = example;
           }
+          if (previous) {
+            previous.forEach(function (matrix) {
+              return matrix.destroy();
+            });
+          }
+          previous = example;
         }, tx, stride);
       } finally {
         if (previous) {

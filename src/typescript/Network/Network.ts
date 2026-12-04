@@ -46,7 +46,15 @@ class Network extends AbstractNetwork {
     for (let i = this.layers.length - 1; i >= 0; i -= 1) {
       const layer = this.layers[i];
       const isLastLayer = i === this.layers.length - 1;
-      currentSigma = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer) as CalcMatrix2D;
+      const next = layer.getBackPropagation().propagate(X, m, layer, currentSigma, isLastLayer) as CalcMatrix2D;
+      if (currentSigma !== sigma && currentSigma !== next) {
+        currentSigma.destroy();
+      }
+      currentSigma = next;
+    }
+
+    if (currentSigma !== sigma) {
+      currentSigma.destroy();
     }
   }
 
@@ -469,6 +477,7 @@ class Network extends AbstractNetwork {
         if (err) {
           console.error(err);
           reject();
+          return;
         }
         resolve(result);
       });

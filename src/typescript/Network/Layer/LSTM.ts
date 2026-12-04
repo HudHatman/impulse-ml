@@ -158,15 +158,8 @@ class LSTMLayer extends AbstractLayer {
   }
 
   forward(input: Array<CalcMatrix2D>): Array<CalcMatrix2D> {
+    this.releaseCaches();
     this.xCache = input;
-    this.aCache = this.release(this.aCache);
-    this.cCache = this.release(this.cCache);
-    this.fCache = this.release(this.fCache);
-    this.iCache = this.release(this.iCache);
-    this.gCache = this.release(this.gCache);
-    this.oCache = this.release(this.oCache);
-    this.tanhCCache = this.release(this.tanhCCache);
-    this.yCache = this.release(this.yCache);
 
     Calc.instance((ops) => {
       this.aCache[0] = new CalcMatrix2D(this.getHeight(), 1).allocate();
@@ -185,6 +178,8 @@ class LSTMLayer extends AbstractLayer {
         this.aCache[t + 1] = step.a;
         if (!this.returnHidden && step.y) {
           this.yCache[t] = step.y;
+        } else if (step.y) {
+          step.y.destroy();
         }
       }
     });
@@ -337,6 +332,20 @@ class LSTMLayer extends AbstractLayer {
     }
 
     return { a, c, y, f, i, g, o, tanhC };
+  }
+
+  // Drops the sequence kept for backward. xCache is only a reference to the caller input.
+  releaseCaches(): void {
+    this.aCache = this.release(this.aCache);
+    this.cCache = this.release(this.cCache);
+    this.fCache = this.release(this.fCache);
+    this.iCache = this.release(this.iCache);
+    this.gCache = this.release(this.gCache);
+    this.oCache = this.release(this.oCache);
+    this.tanhCCache = this.release(this.tanhCCache);
+    this.yCache = this.release(this.yCache);
+    this.outputSequence = [];
+    this.xCache = [];
   }
 
   private release(cache: Array<CalcMatrix2D>): Array<CalcMatrix2D> {

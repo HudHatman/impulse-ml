@@ -82,7 +82,9 @@ export class Calc {
         return result;
       },
       pow: (m: CalcMatrix2D, pow: number) => {
-        new Calc().exec("algebra", "algebra_pow", false)([m, new CalcScalar().allocate().set([pow])]);
+        const exponent = new CalcScalar().allocate().set([pow]);
+        new Calc().exec("algebra", "algebra_pow", false)([m, exponent]);
+        exponent.destroy();
 
         return m;
       },
@@ -118,6 +120,7 @@ export class Calc {
       setRandom: (m: CalcMatrix2D, number: number) => {
         const nb = new CalcScalar().allocate().set([number]);
         new Calc().exec("matrix", "matrix_set_random", false)([m, nb]);
+        nb.destroy();
 
         return m;
       },
@@ -126,6 +129,7 @@ export class Calc {
           const num = new CalcScalar().allocate().set([n]);
           let result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
           new Calc().exec("algebra", "algebra_add_number", false)([m, num, result]);
+          num.destroy();
           return result;
         } else {
           if (m.rows() !== n.rows() || m.cols() !== n.cols()) {
@@ -137,16 +141,20 @@ export class Calc {
         }
       },
       leakyRelu: (m: CalcMatrix2D, alpha: number) => {
-        new Calc().exec("algebra", "algebra_leaky_relu", false)([m, new CalcScalar().allocate().set([alpha])]);
+        const scale = new CalcScalar().allocate().set([alpha]);
+        new Calc().exec("algebra", "algebra_leaky_relu", false)([m, scale]);
+        scale.destroy();
 
         return m;
       },
       leakyReluBackPropagation: (m: CalcMatrix2D, alpha: number) => {
+        const scale = new CalcScalar().allocate().set([alpha]);
         new Calc().exec(
           "algebra",
           "algebra_leaky_reluBackpropagation",
           false,
-        )([m, new CalcScalar().allocate().set([alpha])]);
+        )([m, scale]);
+        scale.destroy();
 
         return m;
       },
@@ -156,6 +164,7 @@ export class Calc {
         if (typeof num === "number") {
           const _num = new CalcScalar().allocate().set([num]);
           new Calc().exec("algebra", "algebra_subtract", false)([m, _num, result]);
+          _num.destroy();
         } else {
           if (m.rows() !== num.rows() || m.cols() !== num.cols()) {
             throw new Error("Subtract - dimension error");
@@ -171,6 +180,7 @@ export class Calc {
         if (typeof n === "number") {
           const _n = new CalcScalar().allocate().set([n]);
           new Calc().exec("algebra", "algebra_multiply_number", false)([m, _n, result]);
+          _n.destroy();
         } else {
           if (m.rows() !== n.rows() || m.cols() !== n.cols()) {
             throw new Error("Multiply - dimension error");
@@ -194,6 +204,7 @@ export class Calc {
         if (typeof nOrNumber === "number") {
           const num = new CalcScalar().allocate().set([nOrNumber]);
           new Calc().exec("algebra", "algebra_divide_number", false)([m, num]);
+          num.destroy();
           return m;
         } else {
           if (m.rows() !== nOrNumber.rows() || m.cols() !== nOrNumber.cols()) {
@@ -218,12 +229,16 @@ export class Calc {
       },
       row(m: CalcMatrix2D, index: number): CalcMatrix2D {
         const result = new CalcMatrix2D(1, m.cols()).allocate();
-        new Calc().exec("matrix", "matrix_row", false)([m, new CalcScalar().allocate().set([index]), result]);
+        const at = new CalcScalar().allocate().set([index]);
+        new Calc().exec("matrix", "matrix_row", false)([m, at, result]);
+        at.destroy();
         return result;
       },
       col(m: CalcMatrix2D, index: number): CalcMatrix2D {
         const result = new CalcMatrix2D(m.rows(), 1).allocate();
-        new Calc().exec("matrix", "matrix_col", false)([m, new CalcScalar().allocate().set([index]), result]);
+        const at = new CalcScalar().allocate().set([index]);
+        new Calc().exec("matrix", "matrix_col", false)([m, at, result]);
+        at.destroy();
         return result;
       },
       maxCoeff: (m: CalcMatrix2D) => {
@@ -238,6 +253,10 @@ export class Calc {
         const _numRows = new CalcScalar().allocate().set([numRows]);
         const _numCols = new CalcScalar().allocate().set([numCols]);
         new Calc().exec("matrix", "matrix_block", false)([m, _rowOffset, _colOffset, _numRows, _numCols, result]);
+        _rowOffset.destroy();
+        _colOffset.destroy();
+        _numRows.destroy();
+        _numCols.destroy();
         return result;
       },
       crossEntropyLoss: (correctOutput: CalcMatrix2D, predictions: CalcMatrix2D, epsilon: number) => {
@@ -248,6 +267,7 @@ export class Calc {
           "algebra_cross_entropy_loss",
           false,
         )([correctOutput, predictions, _epsilon], [result]);
+        _epsilon.destroy();
         return result;
       },
       adamOptimize: (
@@ -297,18 +317,26 @@ export class Calc {
           [updatedW, updatedB, updatedVW, updatedVB, updatedSW, updatedSB], // Outputs
         );
 
+        _learningRate.destroy();
+        _beta1.destroy();
+        _beta2.destroy();
+        _epsilon.destroy();
+        _t.destroy();
+
         return [updatedW, updatedB, updatedVW, updatedVB, updatedSW, updatedSB];
       },
       setMin: (m: CalcMatrix2D, number: number) => {
         const nb = new CalcScalar().allocate().set([number]);
         const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
         new Calc().exec("matrix", "matrix_set_min", false)([m, nb, result]);
+        nb.destroy();
         return result;
       },
       setMax: (m: CalcMatrix2D, number: number) => {
         const nb = new CalcScalar().allocate().set([number]);
         const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
         new Calc().exec("matrix", "matrix_set_max", false)([m, nb, result]);
+        nb.destroy();
         return result;
       },
     };

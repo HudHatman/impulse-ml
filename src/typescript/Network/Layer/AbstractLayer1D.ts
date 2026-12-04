@@ -45,11 +45,10 @@ abstract class AbstractLayer1D extends AbstractLayer {
     this.dW.resize(this.getHeight(), this.getWidth());
     this.db.resize(this.getHeight(), 1);
 
-    Calc.instance(({ setZeros, setRandom, add }) => {
+    Calc.instance(({ setZeros, setRandom }) => {
       setRandom(this.W, Math.sqrt(6) / this.getWidth());
 
       setZeros(this.b);
-      add(this.b, 1.0);
 
       setZeros(this.gW);
       setZeros(this.gb);
@@ -129,8 +128,15 @@ abstract class AbstractLayer1D extends AbstractLayer {
 
   applyGradients(learningRate: number) {
     Calc.instance(({ subtract, multiply }) => {
-      this.W = subtract(this.W, multiply(this.gW, learningRate));
-      this.b = subtract(this.b, multiply(this.gb, learningRate));
+      const scaledW = multiply(this.gW, learningRate);
+      const updatedW = subtract(this.W, scaledW);
+      scaledW.destroy();
+      this.W.replace(updatedW);
+
+      const scaledB = multiply(this.gb, learningRate);
+      const updatedB = subtract(this.b, scaledB);
+      scaledB.destroy();
+      this.b.replace(updatedB);
     });
   }
 

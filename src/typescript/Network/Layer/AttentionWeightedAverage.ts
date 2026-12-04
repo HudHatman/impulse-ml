@@ -47,6 +47,8 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
         const weightT = transpose(this.W);
         const logit = dot(weightT, token);
         const value = logit.get()[0];
+        weightT.destroy();
+        logit.destroy();
         return value;
       });
     });
@@ -56,6 +58,7 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
     const normalizer = shifted.reduce((sum, value) => sum + value, 0) + 1e-7;
     this.attentionWeights = shifted.map((value) => value / normalizer);
 
+    this.A.destroy();
     let accumulated: CalcMatrix2D | null = null;
     Calc.instance(({ add, multiply }) => {
       input.forEach((token, t) => {
@@ -65,10 +68,15 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
           return;
         }
         const next = add(accumulated, weighted);
+        accumulated.destroy();
+        weighted.destroy();
         accumulated = next;
       });
     });
 
+    if (accumulated === null) {
+      throw new Error("AttentionWeightedAverageLayer received an empty sequence.");
+    }
     this.A = accumulated;
     return this.A;
   }
@@ -113,10 +121,18 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
     return new CalcScalar().allocate().set([0]);
   }
 
+  // Context vector is consumed by the following dense layer before this backward runs.
+  // inputSequence belongs to the previous layer, so only the reference is dropped.
+  releaseActivations(): void {
+    this.A.destroy();
+    this.inputSequence = [];
+  }
+
   applyGradients(learningRate: number): void {
     Calc.instance(({ multiply, subtract }) => {
       const scaled = multiply(this.dW, learningRate);
       const updated = subtract(this.W, scaled);
+      scaled.destroy();
       this.W.replace(updated);
     });
   }

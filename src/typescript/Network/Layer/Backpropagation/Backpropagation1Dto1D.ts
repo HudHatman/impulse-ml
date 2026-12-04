@@ -18,7 +18,11 @@ export class Backpropagation1Dto1D extends AbstractBackPropagation {
       if (isLastLayer) {
         dZ = subtract(layer.A, sigma)
       } else {
-        dZ = multiply(sigma, layer.derivative(layer.Z))
+        const deriv = layer.derivative(layer.Z);
+        dZ = multiply(sigma, deriv);
+        if (deriv !== layer.Z) {
+          deriv.destroy();
+        }
       }
 
       const previousT = transpose(previousActivations);
