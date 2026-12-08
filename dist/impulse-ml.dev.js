@@ -2262,6 +2262,8 @@ var AbstractLayer1D = /*#__PURE__*/function (_AbstractLayer) {
   }, {
     key: "build",
     value: function build(weights) {
+      this.W.destroy();
+      this.b.destroy();
       this.W = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(weights["W"].rows, weights["W"].cols).allocate().set(weights.data);
       this.b = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(weights, weights).allocate().set(weights["b"].data);
     }
@@ -2489,6 +2491,7 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
       if (!weights || !weights.W) {
         return;
       }
+      this.W.destroy();
       this.W = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
     }
   }]);
@@ -3489,6 +3492,8 @@ var DenseLayer = /*#__PURE__*/function (_AbstractLayer1D) {
       if (!weights || !weights.W || !weights.b) {
         return;
       }
+      this.W.destroy();
+      this.b.destroy();
       this.W = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
       this.b = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.b.rows, weights.b.cols).allocate().set(weights.b.data);
     }
@@ -3654,6 +3659,7 @@ var EmbeddingLayer = /*#__PURE__*/function (_AbstractLayer) {
       if (!weights || !weights.W) {
         return;
       }
+      this.W.destroy();
       this.W = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
     }
   }, {
@@ -4554,6 +4560,11 @@ var RNNLayer = /*#__PURE__*/function (_AbstractLayer) {
   }, {
     key: "build",
     value: function build(weights) {
+      this.Wax.destroy();
+      this.Waa.destroy();
+      this.Wya.destroy();
+      this.ba.destroy();
+      this.by.destroy();
       this.Wax = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights["Wax"].rows, weights["Wax"].cols).allocate().set(weights["Wax"].data);
       this.Waa = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights["Waa"].rows, weights["Waa"].cols).allocate().set(weights["Waa"].data);
       this.Wya = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights["Wya"].rows, weights["Wya"].cols).allocate().set(weights["Wya"].data);
@@ -5007,27 +5018,55 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
       }
       var generated = "";
       var maxLength = 40;
-      for (var count = 0; count < maxSize; count += 1) {
-        var window = context.slice(-maxLength);
-        var input = window.map(function (index) {
-          return _this.oneHot(vocabularySize, index);
-        });
-        try {
-          var output = this.forward(input);
-          var index = this.chooseIndex(Array.from(output.get()));
-          var _char = chars[index];
-          if (_char === "\n") {
-            break;
-          }
-          generated += _char;
-          context.push(index);
-        } finally {
-          input.forEach(function (matrix) {
-            return matrix.destroy();
+      try {
+        for (var count = 0; count < maxSize; count += 1) {
+          var window = context.slice(-maxLength);
+          var input = window.map(function (index) {
+            return _this.oneHot(vocabularySize, index);
           });
+          try {
+            var output = this.forward(input);
+            var index = this.chooseIndex(Array.from(output.get()));
+            var _char = chars[index];
+            if (_char === "\n") {
+              break;
+            }
+            generated += _char;
+            context.push(index);
+          } finally {
+            input.forEach(function (matrix) {
+              return matrix.destroy();
+            });
+          }
         }
+      } finally {
+        this.releaseForwardState();
       }
       return generated;
+    }
+
+    // Drops activations created by the last forward. Weights stay allocated.
+  }, {
+    key: "releaseForwardState",
+    value: function releaseForwardState() {
+      this.layers.forEach(function (layer) {
+        var _transient = layer;
+        if (typeof _transient.releaseCaches === "function") {
+          _transient.releaseCaches();
+        }
+        if (typeof _transient.releaseOutputs === "function") {
+          _transient.releaseOutputs();
+        }
+        if (typeof _transient.releaseActivations === "function") {
+          _transient.releaseActivations();
+        }
+        if (_transient.A) {
+          _transient.A.destroy();
+        }
+        if (_transient.Z) {
+          _transient.Z.destroy();
+        }
+      });
     }
   }, {
     key: "oneHot",
@@ -5091,36 +5130,40 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
         tokens = prefix.length > 0 ? prefix.slice() : [chars[0] || ""];
       }
       var end = false;
-      while (!end && tokens.length < maxGenLength) {
-        var _chars$nextIndex;
-        var temperature = temperatures[(tokens.length - 1) % temperatures.length];
-        var context = tokens.slice(-maxLength);
-        var input = context.map(function (token) {
-          var _indices$token;
-          return _this2.oneHot(vocabularySize, (_indices$token = indices[token]) !== null && _indices$token !== void 0 ? _indices$token : 0);
-        });
-        var nextIndex = 0;
-        try {
-          if (input.length === 0) {
+      try {
+        while (!end && tokens.length < maxGenLength) {
+          var _chars$nextIndex;
+          var temperature = temperatures[(tokens.length - 1) % temperatures.length];
+          var context = tokens.slice(-maxLength);
+          var input = context.map(function (token) {
+            var _indices$token;
+            return _this2.oneHot(vocabularySize, (_indices$token = indices[token]) !== null && _indices$token !== void 0 ? _indices$token : 0);
+          });
+          var nextIndex = 0;
+          try {
+            if (input.length === 0) {
+              break;
+            }
+            var output = this.forward(input);
+            var distribution = Array.isArray(output) ? output[output.length - 1] : output;
+            nextIndex = this.samplePrediction(Array.from(distribution.get()), temperature, vocabularySize);
+          } finally {
+            input.forEach(function (matrix) {
+              return matrix.destroy();
+            });
+          }
+          var nextChar = (_chars$nextIndex = chars[nextIndex]) !== null && _chars$nextIndex !== void 0 ? _chars$nextIndex : "";
+          tokens.push(nextChar);
+          if (meta !== null && nextChar === meta.token || tokens.length >= maxGenLength) {
+            end = true;
+          }
+          var reachedStop = stopTokens.indexOf(nextChar) >= 0 || wordLevel || stopTokens.length === 0;
+          if (synthesize && reachedStop) {
             break;
           }
-          var output = this.forward(input);
-          var distribution = Array.isArray(output) ? output[output.length - 1] : output;
-          nextIndex = this.samplePrediction(Array.from(distribution.get()), temperature, vocabularySize);
-        } finally {
-          input.forEach(function (matrix) {
-            return matrix.destroy();
-          });
         }
-        var nextChar = (_chars$nextIndex = chars[nextIndex]) !== null && _chars$nextIndex !== void 0 ? _chars$nextIndex : "";
-        tokens.push(nextChar);
-        if (meta !== null && nextChar === meta.token || tokens.length >= maxGenLength) {
-          end = true;
-        }
-        var reachedStop = stopTokens.indexOf(nextChar) >= 0 || wordLevel || stopTokens.length === 0;
-        if (synthesize && reachedStop) {
-          break;
-        }
+      } finally {
+        this.releaseForwardState();
       }
       if (singleText) {
         tokens = tokens.slice(maxLength);
@@ -5338,16 +5381,16 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
         resultJSON.layers.push(entry);
       });
       var result = JSON.stringify(resultJSON);
-      return new Promise(function (resolve, reject) {
-        fs__WEBPACK_IMPORTED_MODULE_2__.writeFile(path, result, function (err) {
-          if (err) {
-            console.error(err);
-            reject();
-            return;
-          }
-          resolve(result);
-        });
-      });
+
+      // The training loop is synchronous. An async write would keep every JSON
+      // body alive until the loop returned to the event loop.
+      try {
+        fs__WEBPACK_IMPORTED_MODULE_2__.writeFileSync(path, result);
+      } catch (err) {
+        console.error(err);
+        return Promise.reject(err);
+      }
+      return Promise.resolve(path);
     }
   }]);
 }(_AbstractNetwork__WEBPACK_IMPORTED_MODULE_3__.AbstractNetwork);
@@ -6145,14 +6188,17 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
         return vocabulary.loop(callback, tx, stride, true);
       };
       yieldExamples(function (example, nextChar) {
+        var output = null;
         try {
           if (!nextChar) {
             throw new Error("VocabularyTrainer expected the character after the window.");
           }
-          var output = network.forward(example);
+          output = network.forward(example);
           var loss = _this.crossEntropyVector(output, nextChar);
           smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
           network.backward(example, nextChar, _this.regularization);
+          output.destroy();
+          output = null;
           _this.applyStep(++step);
           if (_this.verbose && _this.verboseStep > 0 && (step + 1) % _this.verboseStep === 0) {
             _this.stepCallback({
@@ -6161,6 +6207,9 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
             });
           }
         } finally {
+          if (output) {
+            output.destroy();
+          }
           example.forEach(function (matrix) {
             return matrix.destroy();
           });

@@ -141,6 +141,7 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
     if (!weights || !weights.W) {
       return;
     }
+    this.W.destroy();
     this.W = new CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
   }
 }

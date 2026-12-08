@@ -21,6 +21,8 @@ class DenseLayer extends AbstractLayer1D {
     if (!weights || !weights.W || !weights.b) {
       return;
     }
+    this.W.destroy();
+    this.b.destroy();
     this.W = new CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
     this.b = new CalcMatrix2D(weights.b.rows, weights.b.cols).allocate().set(weights.b.data);
   }

@@ -156,24 +156,56 @@ class Network extends AbstractNetwork {
     let generated = "";
     const maxLength = 40;
 
-    for (let count = 0; count < maxSize; count += 1) {
-      const window = context.slice(-maxLength);
-      const input = window.map((index) => this.oneHot(vocabularySize, index));
-      try {
-        const output = this.forward(input) as CalcMatrix2D;
-        const index = this.chooseIndex(Array.from(output.get()));
-        const char = chars[index];
-        if (char === "\n") {
-          break;
+    try {
+      for (let count = 0; count < maxSize; count += 1) {
+        const window = context.slice(-maxLength);
+        const input = window.map((index) => this.oneHot(vocabularySize, index));
+        try {
+          const output = this.forward(input) as CalcMatrix2D;
+          const index = this.chooseIndex(Array.from(output.get()));
+          const char = chars[index];
+          if (char === "\n") {
+            break;
+          }
+          generated += char;
+          context.push(index);
+        } finally {
+          input.forEach((matrix) => matrix.destroy());
         }
-        generated += char;
-        context.push(index);
-      } finally {
-        input.forEach((matrix) => matrix.destroy());
       }
+    } finally {
+      this.releaseForwardState();
     }
 
     return generated;
+  }
+
+  // Drops activations created by the last forward. Weights stay allocated.
+  private releaseForwardState(): void {
+    this.layers.forEach((layer) => {
+      const transient = layer as Layers & {
+        releaseCaches?: () => void;
+        releaseOutputs?: () => void;
+        releaseActivations?: () => void;
+        A?: CalcMatrix2D;
+        Z?: CalcMatrix2D;
+      };
+      if (typeof transient.releaseCaches === "function") {
+        transient.releaseCaches();
+      }
+      if (typeof transient.releaseOutputs === "function") {
+        transient.releaseOutputs();
+      }
+      if (typeof transient.releaseActivations === "function") {
+        transient.releaseActivations();
+      }
+      if (transient.A) {
+        transient.A.destroy();
+      }
+      if (transient.Z) {
+        transient.Z.destroy();
+      }
+    });
   }
 
   private oneHot(size: number, index: number): CalcMatrix2D {
@@ -225,31 +257,35 @@ class Network extends AbstractNetwork {
     }
 
     let end = false;
-    while (!end && tokens.length < maxGenLength) {
-      const temperature = temperatures[(tokens.length - 1) % temperatures.length];
-      const context = tokens.slice(-maxLength);
-      const input = context.map((token) => this.oneHot(vocabularySize, indices[token] ?? 0));
-      let nextIndex = 0;
-      try {
-        if (input.length === 0) {
+    try {
+      while (!end && tokens.length < maxGenLength) {
+        const temperature = temperatures[(tokens.length - 1) % temperatures.length];
+        const context = tokens.slice(-maxLength);
+        const input = context.map((token) => this.oneHot(vocabularySize, indices[token] ?? 0));
+        let nextIndex = 0;
+        try {
+          if (input.length === 0) {
+            break;
+          }
+          const output = this.forward(input);
+          const distribution = Array.isArray(output) ? output[output.length - 1] : output;
+          nextIndex = this.samplePrediction(Array.from(distribution.get()), temperature, vocabularySize);
+        } finally {
+          input.forEach((matrix) => matrix.destroy());
+        }
+
+        const nextChar = chars[nextIndex] ?? "";
+        tokens.push(nextChar);
+        if ((meta !== null && nextChar === meta.token) || tokens.length >= maxGenLength) {
+          end = true;
+        }
+        const reachedStop = stopTokens.indexOf(nextChar) >= 0 || wordLevel || stopTokens.length === 0;
+        if (synthesize && reachedStop) {
           break;
         }
-        const output = this.forward(input);
-        const distribution = Array.isArray(output) ? output[output.length - 1] : output;
-        nextIndex = this.samplePrediction(Array.from(distribution.get()), temperature, vocabularySize);
-      } finally {
-        input.forEach((matrix) => matrix.destroy());
       }
-
-      const nextChar = chars[nextIndex] ?? "";
-      tokens.push(nextChar);
-      if ((meta !== null && nextChar === meta.token) || tokens.length >= maxGenLength) {
-        end = true;
-      }
-      const reachedStop = stopTokens.indexOf(nextChar) >= 0 || wordLevel || stopTokens.length === 0;
-      if (synthesize && reachedStop) {
-        break;
-      }
+    } finally {
+      this.releaseForwardState();
     }
 
     if (singleText) {
@@ -472,16 +508,15 @@ class Network extends AbstractNetwork {
 
     const result = JSON.stringify(resultJSON);
 
-    return new Promise((resolve, reject) => {
-      fs.writeFile(path, result, (err) => {
-        if (err) {
-          console.error(err);
-          reject();
-          return;
-        }
-        resolve(result);
-      });
-    });
+    // The training loop is synchronous. An async write would keep every JSON
+    // body alive until the loop returned to the event loop.
+    try {
+      fs.writeFileSync(path, result);
+    } catch (err) {
+      console.error(err);
+      return Promise.reject(err);
+    }
+    return Promise.resolve(path);
   }
 }
 

@@ -141,6 +141,8 @@ abstract class AbstractLayer1D extends AbstractLayer {
   }
 
   build(weights: any) {
+    this.W.destroy();
+    this.b.destroy();
     this.W = new CalcMatrix2D(weights["W"].rows, weights["W"].cols).allocate().set(weights.data);
     this.b = new CalcMatrix2D(weights, weights).allocate().set(weights["b"].data);
   }

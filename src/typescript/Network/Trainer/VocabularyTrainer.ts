@@ -69,14 +69,17 @@ export class VocabularyTrainer extends AbstractTrainer {
         ) => vocabulary.loop(callback, tx, stride, true);
 
     yieldExamples((example, nextChar) => {
+        let output: CalcMatrix2D | null = null;
         try {
           if (!nextChar) {
             throw new Error("VocabularyTrainer expected the character after the window.");
           }
-          const output = network.forward(example) as CalcMatrix2D;
+          output = network.forward(example) as CalcMatrix2D;
           const loss = this.crossEntropyVector(output, nextChar);
           smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
           network.backward(example, nextChar, this.regularization);
+          output.destroy();
+          output = null;
           this.applyStep(++step);
 
           if (this.verbose && this.verboseStep > 0 && (step + 1) % this.verboseStep === 0) {
@@ -86,6 +89,9 @@ export class VocabularyTrainer extends AbstractTrainer {
             });
           }
         } finally {
+          if (output) {
+            output.destroy();
+          }
           example.forEach((matrix) => matrix.destroy());
           if (nextChar) {
             nextChar.destroy();

@@ -253,6 +253,11 @@ class RNNLayer extends AbstractLayer {
   }
 
   public build(weights: any) {
+    this.Wax.destroy();
+    this.Waa.destroy();
+    this.Wya.destroy();
+    this.ba.destroy();
+    this.by.destroy();
     this.Wax = new CalcMatrix2D(
       weights["Wax"].rows,
       weights["Wax"].cols,
