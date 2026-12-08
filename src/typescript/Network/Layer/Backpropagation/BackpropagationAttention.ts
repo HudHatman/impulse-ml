@@ -11,41 +11,19 @@ export class BackpropagationAttention extends AbstractBackPropagation {
     _isLastLayer: boolean,
   ): Array<CalcMatrix2D> {
     const steps = layer.inputSequence.length;
-    const attention = layer.attentionWeights;
-    const upstream: number[] = new Array(steps);
-
-    const result = Calc.instance(({ dot, transpose, setZeros, multiply, add }) => {
-      for (let t = 0; t < steps; t += 1) {
-        const sigmaT = transpose(sigma);
-        const score = dot(sigmaT, layer.inputSequence[t]);
-        sigmaT.destroy();
-        upstream[t] = score.get()[0];
-        score.destroy();
-      }
-
-      let expected = 0;
-      for (let t = 0; t < steps; t += 1) {
-        expected += attention[t] * upstream[t];
-      }
-      const dz = attention.map((weight, t) => weight * (upstream[t] - expected));
-
-      setZeros(layer.dW);
-      for (let t = 0; t < steps; t += 1) {
-        const contribution = multiply(layer.inputSequence[t], dz[t]);
-        const updated = add(layer.dW, contribution);
-        contribution.destroy();
-        layer.dW.replace(updated);
-      }
-
-      const result: Array<CalcMatrix2D> = [];
-      for (let t = 0; t < steps; t += 1) {
-        const fromValue = multiply(sigma, attention[t]);
-        const fromLogit = multiply(layer.W, dz[t]);
-        result[t] = add(fromValue, fromLogit);
-        fromValue.destroy();
-        fromLogit.destroy();
-      }
+    const result = layer.inputSequence.map((token) => new CalcMatrix2D(token.rows(), 1).allocate());
+    if (steps === 0) {
+      layer.releaseActivations();
       return result;
+    }
+
+    Calc.usingNumbers([steps], ([count]) => {
+      Calc.run(
+        "algebra",
+        "algebra_attention_backward",
+        [layer.W, layer.dW, sigma, layer.attentionWeightColumn, count, ...layer.inputSequence],
+        result,
+      );
     });
 
     layer.releaseActivations();

@@ -26,12 +26,13 @@ class EmbeddingLayer extends AbstractLayer {
 
   forward(input: Array<CalcMatrix2D>): Array<CalcMatrix2D> {
     this.release(this.outputSequence);
-    this.outputSequence = [];
+    this.outputSequence = input.map(() => new CalcMatrix2D(this.getHeight(), 1).allocate());
+    if (input.length === 0) {
+      return this.outputSequence;
+    }
 
-    Calc.instance(({ dot }) => {
-      input.forEach((token) => {
-        this.outputSequence.push(dot(this.W, token));
-      });
+    Calc.usingNumbers([input.length], ([count]) => {
+      Calc.run("algebra", "algebra_embedding_forward", [this.W, count, ...input], this.outputSequence);
     });
 
     return this.outputSequence;
@@ -78,11 +79,8 @@ class EmbeddingLayer extends AbstractLayer {
   }
 
   applyGradients(learningRate: number): void {
-    Calc.instance(({ multiply, subtract }) => {
-      const scaled = multiply(this.dW, learningRate);
-      const updated = subtract(this.W, scaled);
-      scaled.destroy();
-      this.W.replace(updated);
+    Calc.usingNumbers([learningRate, 1], ([rate, count]) => {
+      Calc.run("algebra", "algebra_sgd", [rate, count, this.W, this.dW]);
     });
   }
 

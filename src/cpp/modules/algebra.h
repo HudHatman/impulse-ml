@@ -43,6 +43,19 @@ extern "C" {
     void algebra_adagrad_optimize(MEMORY * inputs, MEMORY * outputs);
     void algebra_cross_entropy_loss(MEMORY * inputs, MEMORY * outputs);
     void algebra_cross_entropy_derivative(MEMORY * inputs, MEMORY * outputs);
+    void algebra_lstm_forward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_lstm_backward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_lstm_backward_output(MEMORY * inputs, MEMORY * outputs);
+    void algebra_fill(MEMORY * inputs, MEMORY * outputs);
+    void algebra_clip(MEMORY * inputs, MEMORY * outputs);
+    void algebra_sgd(MEMORY * inputs, MEMORY * outputs);
+    void algebra_embedding_forward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_embedding_backward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_attention_forward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_attention_backward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_concat(MEMORY * inputs, MEMORY * outputs);
+    void algebra_split(MEMORY * inputs, MEMORY * outputs);
+    void algebra_one_hot_nll(MEMORY * inputs, MEMORY * outputs);
     //void algebra_img2col(MEMORY * inputs, MEMORY * outputs);
 }
 

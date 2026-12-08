@@ -1,6 +1,6 @@
 import { AbstractTrainer } from "./AbstractTrainer";
 import { DatasetVocabulary } from "../../Dataset/DatasetVocabulary";
-import { CalcMatrix2D } from "../../Math";
+import { Calc, CalcMatrix2D, CalcScalar } from "../../Math";
 import { AbstractOptimizer } from "./Optimizer/AbstractOptimizer";
 import { Network } from "../index";
 import { AbstractCost } from "./Cost/AbstractCost";
@@ -148,30 +148,23 @@ export class VocabularyTrainer extends AbstractTrainer {
   }
 
   private crossEntropyVector(output: CalcMatrix2D, target: CalcMatrix2D): number {
-    const prediction = output.get();
-    const expected = target.get();
-    for (let i = 0; i < prediction.length; i += 1) {
-      if (expected[i] > 0.5) {
-        return -Math.log(Math.max(prediction[i], 1e-12));
-      }
-    }
-    return 0;
+    const loss = new CalcScalar().allocate();
+    Calc.run("algebra", "algebra_one_hot_nll", [output, target], [loss]);
+    const value = loss.get()[0];
+    loss.destroy();
+    return value;
   }
 
   private crossEntropy(outputs: Array<CalcMatrix2D>, targets: Array<CalcMatrix2D>): number {
-    let loss = 0;
-
-    for (let t = 0; t < outputs.length; t += 1) {
-      const prediction = outputs[t].get();
-      const target = targets[t].get();
-      for (let i = 0; i < prediction.length; i += 1) {
-        if (target[i] > 0.5) {
-          loss -= Math.log(Math.max(prediction[i], 1e-12));
-        }
-      }
+    if (outputs.length === 0) {
+      return 0;
     }
 
-    return outputs.length === 0 ? 0 : loss / outputs.length;
+    let loss = 0;
+    for (let t = 0; t < outputs.length; t += 1) {
+      loss += this.crossEntropyVector(outputs[t], targets[t]);
+    }
+    return loss / outputs.length;
   }
 
   private applyStep(step: number): void {

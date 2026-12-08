@@ -10,27 +10,25 @@ export class BackpropagationEmbedding extends AbstractBackPropagation {
     sigma: Array<CalcMatrix2D>,
     _isLastLayer: boolean,
   ): Array<CalcMatrix2D> {
-    const result: Array<CalcMatrix2D> = [];
+    const result: Array<CalcMatrix2D> = input.map((token) => new CalcMatrix2D(token.rows(), 1).allocate());
+    if (input.length === 0) {
+      layer.releaseOutputs();
+      return result;
+    }
 
-    Calc.instance(({ setZeros, dot, transpose, add }) => {
-      setZeros(layer.dW);
-
-      for (let t = 0; t < input.length; t += 1) {
-        if (!sigma || sigma[t] == null) {
-          throw new Error(`Embedding backward is missing a gradient at timestep ${t}.`);
-        }
-
-        const tokenT = transpose(input[t]);
-        const increment = dot(sigma[t], tokenT);
-        tokenT.destroy();
-        const updated = add(layer.dW, increment);
-        increment.destroy();
-        layer.dW.replace(updated);
-
-        const weightT = transpose(layer.W);
-        result[t] = dot(weightT, sigma[t]);
-        weightT.destroy();
+    for (let t = 0; t < input.length; t += 1) {
+      if (!sigma || sigma[t] == null) {
+        result.forEach((matrix) => matrix.destroy());
+        throw new Error(`Embedding backward is missing a gradient at timestep ${t}.`);
       }
+    }
+
+    const pairs: Array<CalcMatrix2D> = [];
+    input.forEach((token, t) => {
+      pairs.push(token, sigma[t]);
+    });
+    Calc.usingNumbers([input.length], ([count]) => {
+      Calc.run("algebra", "algebra_embedding_backward", [layer.W, layer.dW, count, ...pairs], result);
     });
 
     layer.releaseOutputs();

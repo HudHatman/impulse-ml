@@ -2,6 +2,36 @@ import { CalcElement, CalcScalar } from "./CalcElement";
 import { getDevice } from "./Computation";
 import { CalcMatrix2D } from "./CalcMatrix2D";
 
+type KernelRunner = (
+  input: Array<CalcElement> | null,
+  output?: Array<CalcElement> | null,
+) => unknown;
+
+const kernelRunners = new Map<string, KernelRunner>();
+
+// loadModule dlopens the algebra library and builds V8 function templates.
+// The native function pointer stays valid, so each kernel is bound once.
+function kernelRunner(module: string, kernel: string, async = false): KernelRunner {
+  const key = `${module}:${kernel}:${async ? 1 : 0}`;
+  const cached = kernelRunners.get(key);
+  if (cached) {
+    return cached;
+  }
+
+  const device = getDevice();
+  const loaded = device.loadModule(module);
+  const fn = loaded.loadFunction(kernel);
+  const runner: KernelRunner = (input, output) => {
+    return fn.execute(
+      (input || []).map((item) => item.getMemory()),
+      (output || []).map((item) => item.getMemory()),
+      async,
+    );
+  };
+  kernelRunners.set(key, runner);
+  return runner;
+}
+
 export class Calc {
   private _result: Array<CalcElement> | null = null;
   private _params: Array<CalcElement> | null = null;
@@ -41,19 +71,27 @@ export class Calc {
     });
   }
 
+  public static run(
+    module: string,
+    kernel: string,
+    input: Array<CalcElement>,
+    output: Array<CalcElement> = [],
+  ) {
+    return kernelRunner(module, kernel, false)(input, output);
+  }
+
+  public static usingNumbers<T>(values: Array<number>, fn: (scalars: Array<CalcScalar>) => T): T {
+    const scalars = values.map((value) => new CalcScalar().allocate().set([value]));
+    try {
+      return fn(scalars);
+    } finally {
+      scalars.forEach((scalar) => scalar.destroy());
+    }
+  }
+
   private exec(module: string, kernel: string, async = false) {
     try {
-      const device = getDevice();
-      const m = device.loadModule(module);
-      const fn = m.loadFunction(kernel);
-
-      return (input: Array<CalcElement> | null = null, output: Array<CalcElement> | null = null) => {
-        return fn.execute(
-          (input || []).map((m) => m.getMemory()),
-          (output || []).map((m) => m.getMemory()),
-          async,
-        );
-      };
+      return kernelRunner(module, kernel, async);
     } catch (e) {
       console.error(e);
       return () => {};

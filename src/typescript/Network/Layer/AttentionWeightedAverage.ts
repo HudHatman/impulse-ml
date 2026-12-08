@@ -7,6 +7,7 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
   public dW: CalcMatrix2D = new CalcMatrix2D();
   public A: CalcMatrix2D = new CalcMatrix2D();
   public attentionWeights: number[] = [];
+  public attentionWeightColumn: CalcMatrix2D = new CalcMatrix2D();
   public inputSequence: Array<CalcMatrix2D> = [];
 
   setSize(value: number): AttentionWeightedAverageLayer {
@@ -42,42 +43,21 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
     }
 
     this.inputSequence = input;
-    const logits = Calc.instance(({ dot, transpose }) => {
-      return input.map((token) => {
-        const weightT = transpose(this.W);
-        const logit = dot(weightT, token);
-        const value = logit.get()[0];
-        weightT.destroy();
-        logit.destroy();
-        return value;
-      });
-    });
-
-    const maxLogit = Math.max(...logits);
-    const shifted = logits.map((logit) => Math.exp(logit - maxLogit));
-    const normalizer = shifted.reduce((sum, value) => sum + value, 0) + 1e-7;
-    this.attentionWeights = shifted.map((value) => value / normalizer);
-
+    const features = input[0].rows();
     this.A.destroy();
-    let accumulated: CalcMatrix2D | null = null;
-    Calc.instance(({ add, multiply }) => {
-      input.forEach((token, t) => {
-        const weighted = multiply(token, this.attentionWeights[t]);
-        if (accumulated === null) {
-          accumulated = weighted;
-          return;
-        }
-        const next = add(accumulated, weighted);
-        accumulated.destroy();
-        weighted.destroy();
-        accumulated = next;
-      });
-    });
+    this.attentionWeightColumn.destroy();
+    this.A = new CalcMatrix2D(features, 1).allocate();
+    this.attentionWeightColumn = new CalcMatrix2D(input.length, 1).allocate();
 
-    if (accumulated === null) {
-      throw new Error("AttentionWeightedAverageLayer received an empty sequence.");
-    }
-    this.A = accumulated;
+    Calc.usingNumbers([input.length], ([count]) => {
+      Calc.run(
+        "algebra",
+        "algebra_attention_forward",
+        [this.W, count, ...input],
+        [this.A, this.attentionWeightColumn],
+      );
+    });
+    this.attentionWeights = Array.from(this.attentionWeightColumn.get());
     return this.A;
   }
 
@@ -125,15 +105,14 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
   // inputSequence belongs to the previous layer, so only the reference is dropped.
   releaseActivations(): void {
     this.A.destroy();
+    this.attentionWeightColumn.destroy();
+    this.attentionWeights = [];
     this.inputSequence = [];
   }
 
   applyGradients(learningRate: number): void {
-    Calc.instance(({ multiply, subtract }) => {
-      const scaled = multiply(this.dW, learningRate);
-      const updated = subtract(this.W, scaled);
-      scaled.destroy();
-      this.W.replace(updated);
+    Calc.usingNumbers([learningRate, 1], ([rate, count]) => {
+      Calc.run("algebra", "algebra_sgd", [rate, count, this.W, this.dW]);
     });
   }
 

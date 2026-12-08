@@ -267,64 +267,66 @@ class LSTMLayer extends AbstractLayer {
   }
 
   applyGradients(learningRate: number): void {
-    Calc.instance(({ multiply, subtract }) => {
-      const descend = (parameter: CalcMatrix2D, gradient: CalcMatrix2D) => {
-        const scaled = multiply(gradient, learningRate);
-        const updated = subtract(parameter, scaled);
-        scaled.destroy();
-        parameter.replace(updated);
-      };
+    const pairs = [
+      this.Wfx, this.dWfx,
+      this.Wfa, this.dWfa,
+      this.bf, this.dbf,
+      this.Wix, this.dWix,
+      this.Wia, this.dWia,
+      this.bi, this.dbi,
+      this.Wcx, this.dWcx,
+      this.Wca, this.dWca,
+      this.bc, this.dbc,
+      this.Wox, this.dWox,
+      this.Woa, this.dWoa,
+      this.bo, this.dbo,
+    ];
+    if (!this.returnHidden) {
+      pairs.push(this.Wya, this.dWya, this.by, this.dby);
+    }
 
-      descend(this.Wfx, this.dWfx);
-      descend(this.Wfa, this.dWfa);
-      descend(this.bf, this.dbf);
-      descend(this.Wix, this.dWix);
-      descend(this.Wia, this.dWia);
-      descend(this.bi, this.dbi);
-      descend(this.Wcx, this.dWcx);
-      descend(this.Wca, this.dWca);
-      descend(this.bc, this.dbc);
-      descend(this.Wox, this.dWox);
-      descend(this.Woa, this.dWoa);
-      descend(this.bo, this.dbo);
-      if (!this.returnHidden) {
-        descend(this.Wya, this.dWya);
-        descend(this.by, this.dby);
-      }
+    Calc.usingNumbers([learningRate, pairs.length / 2], ([rate, count]) => {
+      Calc.run("algebra", "algebra_sgd", [rate, count, ...pairs]);
     });
   }
 
   private computeStep(ops, x: CalcMatrix2D, aPrev: CalcMatrix2D, cPrev: CalcMatrix2D): LstmStep {
-    const { dot, add, tanh, logistic, multiply, softmax } = ops;
-    const activateGate = (weightX: CalcMatrix2D, weightA: CalcMatrix2D, bias: CalcMatrix2D, activate) => {
-      const fromX = dot(weightX, x);
-      const fromA = dot(weightA, aPrev);
-      const summed = add(fromX, fromA);
-      fromX.destroy();
-      fromA.destroy();
-      const pre = add(summed, bias);
-      summed.destroy();
-      const activated = activate(pre);
-      pre.destroy();
-      return activated;
-    };
+    const hidden = this.getHeight();
+    const column = () => new CalcMatrix2D(hidden, 1).allocate();
+    const f = column();
+    const i = column();
+    const g = column();
+    const o = column();
+    const c = column();
+    const a = column();
+    const tanhC = column();
 
-    const f = activateGate(this.Wfx, this.Wfa, this.bf, logistic);
-    const i = activateGate(this.Wix, this.Wia, this.bi, logistic);
-    const g = activateGate(this.Wcx, this.Wca, this.bc, tanh);
-    const o = activateGate(this.Wox, this.Woa, this.bo, logistic);
-
-    const forgetCell = multiply(f, cPrev);
-    const writeCell = multiply(i, g);
-    const c = add(forgetCell, writeCell);
-    forgetCell.destroy();
-    writeCell.destroy();
-
-    const tanhC = tanh(c);
-    const a = multiply(o, tanhC);
+    Calc.run(
+      "algebra",
+      "algebra_lstm_forward",
+      [
+        x,
+        aPrev,
+        cPrev,
+        this.Wfx,
+        this.Wfa,
+        this.bf,
+        this.Wix,
+        this.Wia,
+        this.bi,
+        this.Wcx,
+        this.Wca,
+        this.bc,
+        this.Wox,
+        this.Woa,
+        this.bo,
+      ],
+      [f, i, g, o, c, a, tanhC],
+    );
 
     let y: CalcMatrix2D | null = null;
     if (!this.returnHidden) {
+      const { dot, add, softmax } = ops;
       const projected = dot(this.Wya, a);
       const logits = add(projected, this.by);
       projected.destroy();

@@ -1,47 +1,57 @@
 #include "memory.hpp"
 
+namespace {
+
+struct MemoryTemplates {
+  v8::Global<v8::Function> constructor;
+  v8::Global<v8::Function> freeFunction;
+  v8::Global<v8::Function> setFunction;
+  v8::Global<v8::Function> getFunction;
+  v8::Global<v8::Function> setWidthFunction;
+  v8::Global<v8::Function> setHeightFunction;
+  v8::Global<v8::Function> setDepthFunction;
+  v8::Global<v8::Function> cloneFunction;
+  v8::Global<v8::Function> copyFromFunction;
+};
+
+MemoryTemplates *memoryTemplates = nullptr;
+
+}
+
 v8::Local<v8::Object> Addon::Memory::NewInstance(v8::Isolate *isolate, Native::Memory * mem) {
   v8::Local<v8::Context> context = isolate->GetCurrentContext();
+  if (memoryTemplates == nullptr) {
+    memoryTemplates = new MemoryTemplates();
+    auto remember = [&](v8::FunctionCallback callback) {
+      return v8::FunctionTemplate::New(isolate, callback)->GetFunction(context).ToLocalChecked();
+    };
+    v8::Local<v8::FunctionTemplate> tpl = v8::FunctionTemplate::New(isolate, Addon::Memory::New);
+    tpl->SetClassName(v8::String::NewFromUtf8(isolate, "NativeMemory").ToLocalChecked());
+    tpl->InstanceTemplate()->SetInternalFieldCount(7);
+    memoryTemplates->constructor.Reset(isolate, tpl->GetFunction(context).ToLocalChecked());
+    memoryTemplates->freeFunction.Reset(isolate, remember(Addon::Memory::free));
+    memoryTemplates->setFunction.Reset(isolate, remember(Addon::Memory::set));
+    memoryTemplates->getFunction.Reset(isolate, remember(Addon::Memory::get));
+    memoryTemplates->setWidthFunction.Reset(isolate, remember(Addon::Memory::setWidth));
+    memoryTemplates->setHeightFunction.Reset(isolate, remember(Addon::Memory::setHeight));
+    memoryTemplates->setDepthFunction.Reset(isolate, remember(Addon::Memory::setDepth));
+    memoryTemplates->cloneFunction.Reset(isolate, remember(Addon::Memory::clone));
+    memoryTemplates->copyFromFunction.Reset(isolate, remember(Addon::Memory::copyFrom));
+  }
 
-  v8::Local<v8::FunctionTemplate> tpl = v8::FunctionTemplate::New(isolate, Addon::Memory::New);
-  tpl->SetClassName(v8::String::NewFromUtf8(isolate, "NativeMemory").ToLocalChecked());
-  tpl->InstanceTemplate()->SetInternalFieldCount(7);
-  v8::Local<v8::Function> constructor = tpl->GetFunction(context).ToLocalChecked();
-  v8::Local<v8::Object> memoryInstance = constructor->NewInstance(context).ToLocalChecked();
-
-  v8::Local<v8::FunctionTemplate> freeTemplate = v8::FunctionTemplate::New(isolate, Addon::Memory::free);
-  v8::Local<v8::Function> freeFunction = freeTemplate->GetFunction(context).ToLocalChecked();
-
-  v8::Local<v8::FunctionTemplate> setTemplate = v8::FunctionTemplate::New(isolate, Addon::Memory::set);
-  v8::Local<v8::Function> setFunction = setTemplate->GetFunction(context).ToLocalChecked();
-
-  v8::Local<v8::FunctionTemplate> getTemplate = v8::FunctionTemplate::New(isolate, Addon::Memory::get);
-  v8::Local<v8::Function> getFunction = getTemplate->GetFunction(context).ToLocalChecked();
-
-  v8::Local<v8::FunctionTemplate> setWidthTemplate = v8::FunctionTemplate::New(isolate, Addon::Memory::setWidth);
-  v8::Local<v8::Function> setWidthFunction = setWidthTemplate->GetFunction(context).ToLocalChecked();
-
-  v8::Local<v8::FunctionTemplate> setHeightTemplate = v8::FunctionTemplate::New(isolate, Addon::Memory::setHeight);
-  v8::Local<v8::Function> setHeightFunction = setHeightTemplate->GetFunction(context).ToLocalChecked();
-
-  v8::Local<v8::FunctionTemplate> setDepthTemplate = v8::FunctionTemplate::New(isolate, Addon::Memory::setDepth);
-  v8::Local<v8::Function> setDepthFunction = setDepthTemplate->GetFunction(context).ToLocalChecked();
-
-  v8::Local<v8::FunctionTemplate> cloneTemplate = v8::FunctionTemplate::New(isolate, Addon::Memory::clone);
-  v8::Local<v8::Function> cloneFunction = cloneTemplate->GetFunction(context).ToLocalChecked();
-
-  v8::Local<v8::FunctionTemplate> copyFromTemplate = v8::FunctionTemplate::New(isolate, Addon::Memory::copyFrom);
-  v8::Local<v8::Function> copyFromFunction = copyFromTemplate->GetFunction(context).ToLocalChecked();
+  v8::Local<v8::Object> memoryInstance = memoryTemplates->constructor.Get(isolate)
+      ->NewInstance(context)
+      .ToLocalChecked();
 
   memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "size").ToLocalChecked(), v8::Number::New(isolate, (int) mem->getSize())).ToChecked();
-  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "free").ToLocalChecked(), freeFunction).ToChecked();
-  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "set").ToLocalChecked(), setFunction).ToChecked();
-  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "get").ToLocalChecked(), getFunction).ToChecked();
-  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "setWidth").ToLocalChecked(), setWidthFunction).ToChecked();
-  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "setHeight").ToLocalChecked(), setHeightFunction).ToChecked();
-  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "setDepth").ToLocalChecked(), setDepthFunction).ToChecked();
-  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "clone").ToLocalChecked(), cloneFunction).ToChecked();
-  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "copyFrom").ToLocalChecked(), copyFromFunction).ToChecked();
+  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "free").ToLocalChecked(), memoryTemplates->freeFunction.Get(isolate)).ToChecked();
+  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "set").ToLocalChecked(), memoryTemplates->setFunction.Get(isolate)).ToChecked();
+  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "get").ToLocalChecked(), memoryTemplates->getFunction.Get(isolate)).ToChecked();
+  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "setWidth").ToLocalChecked(), memoryTemplates->setWidthFunction.Get(isolate)).ToChecked();
+  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "setHeight").ToLocalChecked(), memoryTemplates->setHeightFunction.Get(isolate)).ToChecked();
+  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "setDepth").ToLocalChecked(), memoryTemplates->setDepthFunction.Get(isolate)).ToChecked();
+  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "clone").ToLocalChecked(), memoryTemplates->cloneFunction.Get(isolate)).ToChecked();
+  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "copyFrom").ToLocalChecked(), memoryTemplates->copyFromFunction.Get(isolate)).ToChecked();
 
   mem->wrap(memoryInstance);
 

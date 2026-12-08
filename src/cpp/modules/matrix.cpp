@@ -1,4 +1,4 @@
-//#define EIGEN_NO_DEBUG
+#define EIGEN_NO_DEBUG
 #define EIGEN_USE_BLAS
 
 #include "matrix.h"
@@ -18,11 +18,11 @@
 
 static bool initialized = false;
 
-void init() {
+static void init() {
     if (initialized) return;
     initialized = true;
-    omp_set_num_threads(6);
-    Eigen::setNbThreads(6);
+    omp_set_num_threads(12);
+    Eigen::setNbThreads(12);
 }
 
 void matrix_row(MEMORY * inputs, MEMORY * outputs) {

@@ -1,4 +1,4 @@
-import { CalcMatrix2D, CalcScalar } from "../../Math";
+import { Calc, CalcMatrix2D, CalcScalar } from "../../Math";
 import { Dimension, Layers, LayerType } from "../../types";
 import { AbstractLayer } from "./AbstractLayer";
 
@@ -58,9 +58,20 @@ class ConcatenateLayer extends AbstractLayer {
       }
     });
 
-    for (let t = 0; t < steps; t += 1) {
-      this.outputSequence.push(this.concatColumns(sequences.map((sequence) => sequence[t])));
+    if (steps === 0) {
+      return this.outputSequence;
     }
+
+    const width = this.getHeight();
+    const flat: Array<CalcMatrix2D> = [];
+    for (let t = 0; t < steps; t += 1) {
+      this.outputSequence.push(new CalcMatrix2D(width, 1).allocate());
+      sequences.forEach((sequence) => flat.push(sequence[t]));
+    }
+
+    Calc.usingNumbers([sequences.length, steps], ([partCount, stepCount]) => {
+      Calc.run("algebra", "algebra_concat", [partCount, stepCount, ...flat], this.outputSequence);
+    });
 
     return this.outputSequence;
   }
@@ -114,22 +125,6 @@ class ConcatenateLayer extends AbstractLayer {
   }
 
   build(_weights: any): void {}
-
-  private concatColumns(parts: Array<CalcMatrix2D>): CalcMatrix2D {
-    const rows = parts.reduce((sum, part) => sum + part.rows(), 0);
-    const values = new Array(rows);
-    let offset = 0;
-
-    parts.forEach((part) => {
-      const column = part.get();
-      for (let row = 0; row < part.rows(); row += 1) {
-        values[offset + row] = column[row];
-      }
-      offset += part.rows();
-    });
-
-    return new CalcMatrix2D(rows, 1).allocate().set(values);
-  }
 
   private release(cache: Array<CalcMatrix2D>): void {
     cache.forEach((matrix) => matrix.destroy());

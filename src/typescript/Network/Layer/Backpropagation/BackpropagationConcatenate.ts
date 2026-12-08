@@ -11,17 +11,37 @@ export class BackpropagationConcatenate extends AbstractBackPropagation {
     _isLastLayer: boolean,
   ): Array<CalcMatrix2D> {
     const sources = layer.getSources();
+    const steps = sigma.length;
     const parts: Array<Array<CalcMatrix2D>> = sources.map(() => []);
+    const outputs: Array<CalcMatrix2D> = [];
+    const offsets: number[] = [];
+    const heights: number[] = [];
 
-    Calc.instance(({ block }) => {
-      sources.forEach((source, sourceIndex) => {
-        const rows = source.getOutputFeatureCount();
-        const offset = layer.getSourceOffset(sourceIndex);
-        sigma.forEach((step, t) => {
-          parts[sourceIndex][t] = block(step, offset, 0, rows, 1);
-        });
-      });
+    sources.forEach((source, sourceIndex) => {
+      const rows = source.getOutputFeatureCount();
+      offsets.push(layer.getSourceOffset(sourceIndex));
+      heights.push(rows);
+      for (let t = 0; t < steps; t += 1) {
+        const piece = new CalcMatrix2D(rows, 1).allocate();
+        parts[sourceIndex][t] = piece;
+        outputs.push(piece);
+      }
     });
+
+    if (steps > 0 && sources.length > 0) {
+      const offsetColumn = new CalcMatrix2D(sources.length, 1).allocate().set(offsets);
+      const heightColumn = new CalcMatrix2D(sources.length, 1).allocate().set(heights);
+      Calc.usingNumbers([sources.length, steps], ([partCount, stepCount]) => {
+        Calc.run(
+          "algebra",
+          "algebra_split",
+          [partCount, stepCount, offsetColumn, heightColumn, ...sigma],
+          outputs,
+        );
+      });
+      offsetColumn.destroy();
+      heightColumn.destroy();
+    }
 
     let previousGradient: Array<CalcMatrix2D> | null = null;
     sources.forEach((source, sourceIndex) => {

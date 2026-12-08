@@ -882,6 +882,30 @@ function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e 
 
 
 
+var kernelRunners = new Map();
+
+// loadModule dlopens the algebra library and builds V8 function templates.
+// The native function pointer stays valid, so each kernel is bound once.
+function kernelRunner(module, kernel) {
+  var async = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : false;
+  var key = "".concat(module, ":").concat(kernel, ":").concat(async ? 1 : 0);
+  var cached = kernelRunners.get(key);
+  if (cached) {
+    return cached;
+  }
+  var device = (0,_Computation__WEBPACK_IMPORTED_MODULE_1__.getDevice)();
+  var loaded = device.loadModule(module);
+  var fn = loaded.loadFunction(kernel);
+  var runner = function runner(input, output) {
+    return fn.execute((input || []).map(function (item) {
+      return item.getMemory();
+    }), (output || []).map(function (item) {
+      return item.getMemory();
+    }), async);
+  };
+  kernelRunners.set(key, runner);
+  return runner;
+}
 var Calc = /*#__PURE__*/function () {
   function Calc() {
     _classCallCheck(this, Calc);
@@ -926,18 +950,7 @@ var Calc = /*#__PURE__*/function () {
     value: function exec(module, kernel) {
       var async = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : false;
       try {
-        var device = (0,_Computation__WEBPACK_IMPORTED_MODULE_1__.getDevice)();
-        var m = device.loadModule(module);
-        var fn = m.loadFunction(kernel);
-        return function () {
-          var input = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : null;
-          var output = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : null;
-          return fn.execute((input || []).map(function (m) {
-            return m.getMemory();
-          }), (output || []).map(function (m) {
-            return m.getMemory();
-          }), async);
-        };
+        return kernelRunner(module, kernel, async);
       } catch (e) {
         console.error(e);
         return function () {};
@@ -947,6 +960,26 @@ var Calc = /*#__PURE__*/function () {
     key: "get",
     value: function get() {
       return new Calc();
+    }
+  }, {
+    key: "run",
+    value: function run(module, kernel, input) {
+      var output = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : [];
+      return kernelRunner(module, kernel, false)(input, output);
+    }
+  }, {
+    key: "usingNumbers",
+    value: function usingNumbers(values, fn) {
+      var scalars = values.map(function (value) {
+        return new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([value]);
+      });
+      try {
+        return fn(scalars);
+      } finally {
+        scalars.forEach(function (scalar) {
+          return scalar.destroy();
+        });
+      }
     }
   }, {
     key: "instance",
@@ -2100,6 +2133,12 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _AbstractLayer__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractLayer */ "./src/typescript/Network/Layer/AbstractLayer.ts");
 /* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../Math */ "./src/typescript/Math/index.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
@@ -2246,17 +2285,11 @@ var AbstractLayer1D = /*#__PURE__*/function (_AbstractLayer) {
     key: "applyGradients",
     value: function applyGradients(learningRate) {
       var _this5 = this;
-      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref4) {
-        var subtract = _ref4.subtract,
-          multiply = _ref4.multiply;
-        var scaledW = multiply(_this5.gW, learningRate);
-        var updatedW = subtract(_this5.W, scaledW);
-        scaledW.destroy();
-        _this5.W.replace(updatedW);
-        var scaledB = multiply(_this5.gb, learningRate);
-        var updatedB = subtract(_this5.b, scaledB);
-        scaledB.destroy();
-        _this5.b.replace(updatedB);
+      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.usingNumbers([learningRate, 2], function (_ref4) {
+        var _ref5 = _slicedToArray(_ref4, 2),
+          rate = _ref5[0],
+          count = _ref5[1];
+        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_sgd", [rate, count, _this5.W, _this5.gW, _this5.b, _this5.gb]);
       });
     }
   }, {
@@ -2289,10 +2322,14 @@ __webpack_require__.r(__webpack_exports__);
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
 function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
-function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
 function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
 function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
 function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
@@ -2324,6 +2361,7 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
     _defineProperty(_this, "dW", new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D());
     _defineProperty(_this, "A", new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D());
     _defineProperty(_this, "attentionWeights", []);
+    _defineProperty(_this, "attentionWeightColumn", new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D());
     _defineProperty(_this, "inputSequence", []);
     return _this;
   }
@@ -2368,49 +2406,17 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
         throw new Error("AttentionWeightedAverageLayer received an empty sequence.");
       }
       this.inputSequence = input;
-      var logits = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref2) {
-        var dot = _ref2.dot,
-          transpose = _ref2.transpose;
-        return input.map(function (token) {
-          var weightT = transpose(_this3.W);
-          var logit = dot(weightT, token);
-          var value = logit.get()[0];
-          weightT.destroy();
-          logit.destroy();
-          return value;
-        });
-      });
-      var maxLogit = Math.max.apply(Math, _toConsumableArray(logits));
-      var shifted = logits.map(function (logit) {
-        return Math.exp(logit - maxLogit);
-      });
-      var normalizer = shifted.reduce(function (sum, value) {
-        return sum + value;
-      }, 0) + 1e-7;
-      this.attentionWeights = shifted.map(function (value) {
-        return value / normalizer;
-      });
+      var features = input[0].rows();
       this.A.destroy();
-      var accumulated = null;
-      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref3) {
-        var add = _ref3.add,
-          multiply = _ref3.multiply;
-        input.forEach(function (token, t) {
-          var weighted = multiply(token, _this3.attentionWeights[t]);
-          if (accumulated === null) {
-            accumulated = weighted;
-            return;
-          }
-          var next = add(accumulated, weighted);
-          accumulated.destroy();
-          weighted.destroy();
-          accumulated = next;
-        });
+      this.attentionWeightColumn.destroy();
+      this.A = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(features, 1).allocate();
+      this.attentionWeightColumn = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(input.length, 1).allocate();
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers([input.length], function (_ref2) {
+        var _ref3 = _slicedToArray(_ref2, 1),
+          count = _ref3[0];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_attention_forward", [_this3.W, count].concat(_toConsumableArray(input)), [_this3.A, _this3.attentionWeightColumn]);
       });
-      if (accumulated === null) {
-        throw new Error("AttentionWeightedAverageLayer received an empty sequence.");
-      }
-      this.A = accumulated;
+      this.attentionWeights = Array.from(this.attentionWeightColumn.get());
       return this.A;
     }
   }, {
@@ -2470,19 +2476,19 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
     key: "releaseActivations",
     value: function releaseActivations() {
       this.A.destroy();
+      this.attentionWeightColumn.destroy();
+      this.attentionWeights = [];
       this.inputSequence = [];
     }
   }, {
     key: "applyGradients",
     value: function applyGradients(learningRate) {
       var _this4 = this;
-      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref4) {
-        var multiply = _ref4.multiply,
-          subtract = _ref4.subtract;
-        var scaled = multiply(_this4.dW, learningRate);
-        var updated = subtract(_this4.W, scaled);
-        scaled.destroy();
-        _this4.W.replace(updated);
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers([learningRate, 1], function (_ref4) {
+        var _ref5 = _slicedToArray(_ref4, 2),
+          rate = _ref5[0],
+          count = _ref5[1];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_sgd", [rate, count, _this4.W, _this4.dW]);
       });
     }
   }, {
@@ -2610,6 +2616,16 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _AbstractBackpropagation__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractBackpropagation */ "./src/typescript/Network/Layer/Backpropagation/AbstractBackpropagation.ts");
 /* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../../Math */ "./src/typescript/Math/index.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
+function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
+function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
@@ -2634,44 +2650,17 @@ var BackpropagationAttention = /*#__PURE__*/function (_AbstractBackPropagat) {
     key: "propagate",
     value: function propagate(_input, _numberOfExamples, layer, sigma, _isLastLayer) {
       var steps = layer.inputSequence.length;
-      var attention = layer.attentionWeights;
-      var upstream = new Array(steps);
-      var result = _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
-        var dot = _ref.dot,
-          transpose = _ref.transpose,
-          setZeros = _ref.setZeros,
-          multiply = _ref.multiply,
-          add = _ref.add;
-        for (var t = 0; t < steps; t += 1) {
-          var sigmaT = transpose(sigma);
-          var score = dot(sigmaT, layer.inputSequence[t]);
-          sigmaT.destroy();
-          upstream[t] = score.get()[0];
-          score.destroy();
-        }
-        var expected = 0;
-        for (var _t = 0; _t < steps; _t += 1) {
-          expected += attention[_t] * upstream[_t];
-        }
-        var dz = attention.map(function (weight, t) {
-          return weight * (upstream[t] - expected);
-        });
-        setZeros(layer.dW);
-        for (var _t2 = 0; _t2 < steps; _t2 += 1) {
-          var contribution = multiply(layer.inputSequence[_t2], dz[_t2]);
-          var updated = add(layer.dW, contribution);
-          contribution.destroy();
-          layer.dW.replace(updated);
-        }
-        var result = [];
-        for (var _t3 = 0; _t3 < steps; _t3 += 1) {
-          var fromValue = multiply(sigma, attention[_t3]);
-          var fromLogit = multiply(layer.W, dz[_t3]);
-          result[_t3] = add(fromValue, fromLogit);
-          fromValue.destroy();
-          fromLogit.destroy();
-        }
+      var result = layer.inputSequence.map(function (token) {
+        return new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(token.rows(), 1).allocate();
+      });
+      if (steps === 0) {
+        layer.releaseActivations();
         return result;
+      }
+      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.usingNumbers([steps], function (_ref) {
+        var _ref2 = _slicedToArray(_ref, 1),
+          count = _ref2[0];
+        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_attention_backward", [layer.W, layer.dW, sigma, layer.attentionWeightColumn, count].concat(_toConsumableArray(layer.inputSequence)), result);
       });
       layer.releaseActivations();
       return result;
@@ -2694,6 +2683,16 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _AbstractBackpropagation__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractBackpropagation */ "./src/typescript/Network/Layer/Backpropagation/AbstractBackpropagation.ts");
 /* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../../Math */ "./src/typescript/Math/index.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
+function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
+function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
@@ -2718,19 +2717,35 @@ var BackpropagationConcatenate = /*#__PURE__*/function (_AbstractBackPropagat) {
     key: "propagate",
     value: function propagate(_input, _numberOfExamples, layer, sigma, _isLastLayer) {
       var sources = layer.getSources();
+      var steps = sigma.length;
       var parts = sources.map(function () {
         return [];
       });
-      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
-        var block = _ref.block;
-        sources.forEach(function (source, sourceIndex) {
-          var rows = source.getOutputFeatureCount();
-          var offset = layer.getSourceOffset(sourceIndex);
-          sigma.forEach(function (step, t) {
-            parts[sourceIndex][t] = block(step, offset, 0, rows, 1);
-          });
-        });
+      var outputs = [];
+      var offsets = [];
+      var heights = [];
+      sources.forEach(function (source, sourceIndex) {
+        var rows = source.getOutputFeatureCount();
+        offsets.push(layer.getSourceOffset(sourceIndex));
+        heights.push(rows);
+        for (var t = 0; t < steps; t += 1) {
+          var piece = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(rows, 1).allocate();
+          parts[sourceIndex][t] = piece;
+          outputs.push(piece);
+        }
       });
+      if (steps > 0 && sources.length > 0) {
+        var offsetColumn = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(sources.length, 1).allocate().set(offsets);
+        var heightColumn = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(sources.length, 1).allocate().set(heights);
+        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.usingNumbers([sources.length, steps], function (_ref) {
+          var _ref2 = _slicedToArray(_ref, 2),
+            partCount = _ref2[0],
+            stepCount = _ref2[1];
+          _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_split", [partCount, stepCount, offsetColumn, heightColumn].concat(_toConsumableArray(sigma)), outputs);
+        });
+        offsetColumn.destroy();
+        heightColumn.destroy();
+      }
       var previousGradient = null;
       sources.forEach(function (source, sourceIndex) {
         if (source === layer.previousLayer) {
@@ -2768,6 +2783,12 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _AbstractBackpropagation__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractBackpropagation */ "./src/typescript/Network/Layer/Backpropagation/AbstractBackpropagation.ts");
 /* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../../Math */ "./src/typescript/Math/index.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
@@ -2791,27 +2812,29 @@ var BackpropagationEmbedding = /*#__PURE__*/function (_AbstractBackPropagat) {
   return _createClass(BackpropagationEmbedding, [{
     key: "propagate",
     value: function propagate(input, _numberOfExamples, layer, sigma, _isLastLayer) {
-      var result = [];
-      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
-        var setZeros = _ref.setZeros,
-          dot = _ref.dot,
-          transpose = _ref.transpose,
-          add = _ref.add;
-        setZeros(layer.dW);
-        for (var t = 0; t < input.length; t += 1) {
-          if (!sigma || sigma[t] == null) {
-            throw new Error("Embedding backward is missing a gradient at timestep ".concat(t, "."));
-          }
-          var tokenT = transpose(input[t]);
-          var increment = dot(sigma[t], tokenT);
-          tokenT.destroy();
-          var updated = add(layer.dW, increment);
-          increment.destroy();
-          layer.dW.replace(updated);
-          var weightT = transpose(layer.W);
-          result[t] = dot(weightT, sigma[t]);
-          weightT.destroy();
+      var result = input.map(function (token) {
+        return new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(token.rows(), 1).allocate();
+      });
+      if (input.length === 0) {
+        layer.releaseOutputs();
+        return result;
+      }
+      for (var t = 0; t < input.length; t += 1) {
+        if (!sigma || sigma[t] == null) {
+          result.forEach(function (matrix) {
+            return matrix.destroy();
+          });
+          throw new Error("Embedding backward is missing a gradient at timestep ".concat(t, "."));
         }
+      }
+      var pairs = [];
+      input.forEach(function (token, t) {
+        pairs.push(token, sigma[t]);
+      });
+      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.usingNumbers([input.length], function (_ref) {
+        var _ref2 = _slicedToArray(_ref, 1),
+          count = _ref2[0];
+        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_embedding_backward", [layer.W, layer.dW, count].concat(pairs), result);
       });
       layer.releaseOutputs();
       return result;
@@ -2890,6 +2913,12 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _AbstractBackpropagation__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractBackpropagation */ "./src/typescript/Network/Layer/Backpropagation/AbstractBackpropagation.ts");
 /* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../../Math */ "./src/typescript/Math/index.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
@@ -2916,173 +2945,40 @@ var BackpropagationLSTM = /*#__PURE__*/function (_AbstractBackPropagat) {
       var result = [];
       var dANext = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(layer.aCache[0].rows(), layer.aCache[0].cols()).allocate();
       var dCNext = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(layer.cCache[0].rows(), layer.cCache[0].cols()).allocate();
+      var gradients = [layer.dWfx, layer.dWfa, layer.dbf, layer.dWix, layer.dWia, layer.dbi, layer.dWcx, layer.dWca, layer.dbc, layer.dWox, layer.dWoa, layer.dbo, layer.dWya, layer.dby];
       try {
-        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
-          var setZeros = _ref.setZeros,
-            add = _ref.add,
-            dot = _ref.dot,
-            transpose = _ref.transpose,
-            subtract = _ref.subtract,
-            multiply = _ref.multiply,
-            setMax = _ref.setMax,
-            setMin = _ref.setMin,
-            oneMinus = _ref.oneMinus;
-          var clip = function clip(gradient) {
-            var lowerBounded = setMin(gradient, -5);
-            var clipped = setMax(lowerBounded, 5);
-            lowerBounded.destroy();
-            gradient.replace(clipped);
-          };
-          var accumulate = function accumulate(target, increment) {
-            var next = add(target, increment);
-            target.replace(next);
-          };
-          var sumAll = function sumAll(parts) {
-            var acc = parts[0];
-            for (var i = 1; i < parts.length; i++) {
-              var next = add(acc, parts[i]);
-              acc.destroy();
-              parts[i].destroy();
-              acc = next;
-            }
-            return acc;
-          };
-
-          // dz is the pre-activation gradient of one gate. Accumulates dW, db and returns dx, da_prev.
-          var propagateGate = function propagateGate(dz, weightX, weightA, gradX, gradA, gradB, x, aPrev) {
-            var xT = transpose(x);
-            var dWeightX = dot(dz, xT);
-            xT.destroy();
-            accumulate(gradX, dWeightX);
-            dWeightX.destroy();
-            var aT = transpose(aPrev);
-            var dWeightA = dot(dz, aT);
-            aT.destroy();
-            accumulate(gradA, dWeightA);
-            dWeightA.destroy();
-            var updatedBias = add(gradB, dz);
-            gradB.replace(updatedBias);
-            var weightXT = transpose(weightX);
-            var dx = dot(weightXT, dz);
-            weightXT.destroy();
-            var weightAT = transpose(weightA);
-            var da = dot(weightAT, dz);
-            weightAT.destroy();
-            dz.destroy();
-            return {
-              dx: dx,
-              da: da
-            };
-          };
-          setZeros(dANext);
-          setZeros(dCNext);
-          setZeros(layer.dWfx);
-          setZeros(layer.dWfa);
-          setZeros(layer.dbf);
-          setZeros(layer.dWix);
-          setZeros(layer.dWia);
-          setZeros(layer.dbi);
-          setZeros(layer.dWcx);
-          setZeros(layer.dWca);
-          setZeros(layer.dbc);
-          setZeros(layer.dWox);
-          setZeros(layer.dWoa);
-          setZeros(layer.dbo);
-          setZeros(layer.dWya);
-          setZeros(layer.dby);
-          for (var t = input.length - 1; t >= 0; --t) {
-            if (!sigma || sigma[t] == null) {
-              throw new Error("LSTM backward is missing a target at timestep ".concat(t, "."));
-            }
-            var x = layer.xCache.length > 0 ? layer.xCache[t] : input[t];
-            var da = void 0;
-            if (layer.returnsHiddenState()) {
-              da = add(sigma[t], dANext);
-            } else {
-              var dy = subtract(layer.yCache[t], sigma[t]);
-              var hiddenT = transpose(layer.aCache[t + 1]);
-              var dWeightY = dot(dy, hiddenT);
-              hiddenT.destroy();
-              accumulate(layer.dWya, dWeightY);
-              dWeightY.destroy();
-              var dby = add(layer.dby, dy);
-              layer.dby.replace(dby);
-              var wyaT = transpose(layer.Wya);
-              var fromOutput = dot(wyaT, dy);
-              wyaT.destroy();
-              dy.destroy();
-              da = add(fromOutput, dANext);
-              fromOutput.destroy();
-            }
-            var tanhC = layer.tanhCCache[t];
-            var o = layer.oCache[t];
-            var iGate = layer.iCache[t];
-            var f = layer.fCache[t];
-            var g = layer.gCache[t];
-            var cPrev = layer.cCache[t];
-            var aPrev = layer.aCache[t];
-            var doRaw = multiply(da, tanhC);
-            var oneMinusO = oneMinus(o);
-            var oDeriv = multiply(o, oneMinusO);
-            oneMinusO.destroy();
-            var dzo = multiply(doRaw, oDeriv);
-            doRaw.destroy();
-            oDeriv.destroy();
-            var dtanhC = multiply(da, o);
-            var tanhCSq = multiply(tanhC, tanhC);
-            var oneMinusTanhSq = oneMinus(tanhCSq);
-            tanhCSq.destroy();
-            var dcFromHidden = multiply(dtanhC, oneMinusTanhSq);
-            dtanhC.destroy();
-            oneMinusTanhSq.destroy();
-            var dc = add(dcFromHidden, dCNext);
-            dcFromHidden.destroy();
-            da.destroy();
-            var dfRaw = multiply(dc, cPrev);
-            var oneMinusF = oneMinus(f);
-            var fDeriv = multiply(f, oneMinusF);
-            oneMinusF.destroy();
-            var dzf = multiply(dfRaw, fDeriv);
-            dfRaw.destroy();
-            fDeriv.destroy();
-            var diRaw = multiply(dc, g);
-            var oneMinusI = oneMinus(iGate);
-            var iDeriv = multiply(iGate, oneMinusI);
-            oneMinusI.destroy();
-            var dzi = multiply(diRaw, iDeriv);
-            diRaw.destroy();
-            iDeriv.destroy();
-            var dgRaw = multiply(dc, iGate);
-            var gSq = multiply(g, g);
-            var oneMinusGSq = oneMinus(gSq);
-            gSq.destroy();
-            var dzg = multiply(dgRaw, oneMinusGSq);
-            dgRaw.destroy();
-            oneMinusGSq.destroy();
-            var dcPrev = multiply(dc, f);
-            dCNext.replace(dcPrev);
-            dc.destroy();
-            var forget = propagateGate(dzf, layer.Wfx, layer.Wfa, layer.dWfx, layer.dWfa, layer.dbf, x, aPrev);
-            var inputGate = propagateGate(dzi, layer.Wix, layer.Wia, layer.dWix, layer.dWia, layer.dbi, x, aPrev);
-            var candidate = propagateGate(dzg, layer.Wcx, layer.Wca, layer.dWcx, layer.dWca, layer.dbc, x, aPrev);
-            var outputGate = propagateGate(dzo, layer.Wox, layer.Woa, layer.dWox, layer.dWoa, layer.dbo, x, aPrev);
-            dANext.replace(sumAll([forget.da, inputGate.da, candidate.da, outputGate.da]));
-            result[t] = sumAll([forget.dx, inputGate.dx, candidate.dx, outputGate.dx]);
+        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.usingNumbers([0, gradients.length], function (_ref) {
+          var _ref2 = _slicedToArray(_ref, 2),
+            zero = _ref2[0],
+            count = _ref2[1];
+          _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_fill", [zero, count].concat(gradients));
+        });
+        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.usingNumbers([0, 2], function (_ref3) {
+          var _ref4 = _slicedToArray(_ref3, 2),
+            zero = _ref4[0],
+            count = _ref4[1];
+          _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_fill", [zero, count, dANext, dCNext]);
+        });
+        for (var t = input.length - 1; t >= 0; --t) {
+          if (!sigma || sigma[t] == null) {
+            throw new Error("LSTM backward is missing a target at timestep ".concat(t, "."));
           }
-          clip(layer.dWfx);
-          clip(layer.dWfa);
-          clip(layer.dbf);
-          clip(layer.dWix);
-          clip(layer.dWia);
-          clip(layer.dbi);
-          clip(layer.dWcx);
-          clip(layer.dWca);
-          clip(layer.dbc);
-          clip(layer.dWox);
-          clip(layer.dWoa);
-          clip(layer.dbo);
-          clip(layer.dWya);
-          clip(layer.dby);
+          var x = layer.xCache.length > 0 ? layer.xCache[t] : input[t];
+          var dx = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(x.rows(), 1).allocate();
+          var tape = [sigma[t], dANext, dCNext, x, layer.aCache[t], layer.cCache[t], layer.fCache[t], layer.iCache[t], layer.gCache[t], layer.oCache[t], layer.tanhCCache[t], layer.Wfx, layer.Wfa, layer.Wix, layer.Wia, layer.Wcx, layer.Wca, layer.Wox, layer.Woa, layer.dWfx, layer.dWfa, layer.dbf, layer.dWix, layer.dWia, layer.dbi, layer.dWcx, layer.dWca, layer.dbc, layer.dWox, layer.dWoa, layer.dbo];
+          if (layer.returnsHiddenState()) {
+            _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_lstm_backward", tape, [dx]);
+          } else {
+            _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_lstm_backward_output", [].concat(tape, [layer.yCache[t], layer.aCache[t + 1], layer.Wya, layer.dWya, layer.dby]), [dx]);
+          }
+          result[t] = dx;
+        }
+        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.usingNumbers([-5, 5, gradients.length], function (_ref5) {
+          var _ref6 = _slicedToArray(_ref5, 3),
+            low = _ref6[0],
+            high = _ref6[1],
+            count = _ref6[2];
+          _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_clip", [low, high, count].concat(gradients));
         });
       } finally {
         dANext.destroy();
@@ -3236,6 +3132,12 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _types__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../types */ "./src/typescript/types.ts");
 /* harmony import */ var _AbstractLayer__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./AbstractLayer */ "./src/typescript/Network/Layer/AbstractLayer.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
@@ -3328,14 +3230,26 @@ var ConcatenateLayer = /*#__PURE__*/function (_AbstractLayer) {
           throw new Error("ConcatenateLayer sources produced different sequence lengths.");
         }
       });
+      if (steps === 0) {
+        return this.outputSequence;
+      }
+      var width = this.getHeight();
+      var flat = [];
       var _loop = function _loop(t) {
-        _this3.outputSequence.push(_this3.concatColumns(sequences.map(function (sequence) {
-          return sequence[t];
-        })));
+        _this3.outputSequence.push(new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(width, 1).allocate());
+        sequences.forEach(function (sequence) {
+          return flat.push(sequence[t]);
+        });
       };
       for (var t = 0; t < steps; t += 1) {
         _loop(t);
       }
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers([sequences.length, steps], function (_ref) {
+        var _ref2 = _slicedToArray(_ref, 2),
+          partCount = _ref2[0],
+          stepCount = _ref2[1];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_concat", [partCount, stepCount].concat(flat), _this3.outputSequence);
+      });
       return this.outputSequence;
     }
   }, {
@@ -3402,23 +3316,6 @@ var ConcatenateLayer = /*#__PURE__*/function (_AbstractLayer) {
   }, {
     key: "build",
     value: function build(_weights) {}
-  }, {
-    key: "concatColumns",
-    value: function concatColumns(parts) {
-      var rows = parts.reduce(function (sum, part) {
-        return sum + part.rows();
-      }, 0);
-      var values = new Array(rows);
-      var offset = 0;
-      parts.forEach(function (part) {
-        var column = part.get();
-        for (var row = 0; row < part.rows(); row += 1) {
-          values[offset + row] = column[row];
-        }
-        offset += part.rows();
-      });
-      return new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(rows, 1).allocate().set(values);
-    }
   }, {
     key: "release",
     value: function release(cache) {
@@ -3517,6 +3414,16 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _types__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../types */ "./src/typescript/types.ts");
 /* harmony import */ var _AbstractLayer__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./AbstractLayer */ "./src/typescript/Network/Layer/AbstractLayer.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _toConsumableArray(r) { return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread(); }
+function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _iterableToArray(r) { if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r); }
+function _arrayWithoutHoles(r) { if (Array.isArray(r)) return _arrayLikeToArray(r); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
@@ -3573,12 +3480,16 @@ var EmbeddingLayer = /*#__PURE__*/function (_AbstractLayer) {
     value: function forward(input) {
       var _this3 = this;
       this.release(this.outputSequence);
-      this.outputSequence = [];
-      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref2) {
-        var dot = _ref2.dot;
-        input.forEach(function (token) {
-          _this3.outputSequence.push(dot(_this3.W, token));
-        });
+      this.outputSequence = input.map(function () {
+        return new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(_this3.getHeight(), 1).allocate();
+      });
+      if (input.length === 0) {
+        return this.outputSequence;
+      }
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers([input.length], function (_ref2) {
+        var _ref3 = _slicedToArray(_ref2, 1),
+          count = _ref3[0];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_embedding_forward", [_this3.W, count].concat(_toConsumableArray(input)), _this3.outputSequence);
       });
       return this.outputSequence;
     }
@@ -3636,13 +3547,11 @@ var EmbeddingLayer = /*#__PURE__*/function (_AbstractLayer) {
     key: "applyGradients",
     value: function applyGradients(learningRate) {
       var _this4 = this;
-      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref3) {
-        var multiply = _ref3.multiply,
-          subtract = _ref3.subtract;
-        var scaled = multiply(_this4.dW, learningRate);
-        var updated = subtract(_this4.W, scaled);
-        scaled.destroy();
-        _this4.W.replace(updated);
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers([learningRate, 1], function (_ref4) {
+        var _ref5 = _slicedToArray(_ref4, 2),
+          rate = _ref5[0],
+          count = _ref5[1];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_sgd", [rate, count, _this4.W, _this4.dW]);
       });
     }
 
@@ -3689,6 +3598,12 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _types__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../types */ "./src/typescript/types.ts");
 /* harmony import */ var _AbstractLayer__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./AbstractLayer */ "./src/typescript/Network/Layer/AbstractLayer.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
@@ -3959,68 +3874,37 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
   }, {
     key: "applyGradients",
     value: function applyGradients(learningRate) {
-      var _this5 = this;
-      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref4) {
-        var multiply = _ref4.multiply,
-          subtract = _ref4.subtract;
-        var descend = function descend(parameter, gradient) {
-          var scaled = multiply(gradient, learningRate);
-          var updated = subtract(parameter, scaled);
-          scaled.destroy();
-          parameter.replace(updated);
-        };
-        descend(_this5.Wfx, _this5.dWfx);
-        descend(_this5.Wfa, _this5.dWfa);
-        descend(_this5.bf, _this5.dbf);
-        descend(_this5.Wix, _this5.dWix);
-        descend(_this5.Wia, _this5.dWia);
-        descend(_this5.bi, _this5.dbi);
-        descend(_this5.Wcx, _this5.dWcx);
-        descend(_this5.Wca, _this5.dWca);
-        descend(_this5.bc, _this5.dbc);
-        descend(_this5.Wox, _this5.dWox);
-        descend(_this5.Woa, _this5.dWoa);
-        descend(_this5.bo, _this5.dbo);
-        if (!_this5.returnHidden) {
-          descend(_this5.Wya, _this5.dWya);
-          descend(_this5.by, _this5.dby);
-        }
+      var pairs = [this.Wfx, this.dWfx, this.Wfa, this.dWfa, this.bf, this.dbf, this.Wix, this.dWix, this.Wia, this.dWia, this.bi, this.dbi, this.Wcx, this.dWcx, this.Wca, this.dWca, this.bc, this.dbc, this.Wox, this.dWox, this.Woa, this.dWoa, this.bo, this.dbo];
+      if (!this.returnHidden) {
+        pairs.push(this.Wya, this.dWya, this.by, this.dby);
+      }
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers([learningRate, pairs.length / 2], function (_ref4) {
+        var _ref5 = _slicedToArray(_ref4, 2),
+          rate = _ref5[0],
+          count = _ref5[1];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_sgd", [rate, count].concat(pairs));
       });
     }
   }, {
     key: "computeStep",
     value: function computeStep(ops, x, aPrev, cPrev) {
-      var dot = ops.dot,
-        add = ops.add,
-        tanh = ops.tanh,
-        logistic = ops.logistic,
-        multiply = ops.multiply,
-        softmax = ops.softmax;
-      var activateGate = function activateGate(weightX, weightA, bias, activate) {
-        var fromX = dot(weightX, x);
-        var fromA = dot(weightA, aPrev);
-        var summed = add(fromX, fromA);
-        fromX.destroy();
-        fromA.destroy();
-        var pre = add(summed, bias);
-        summed.destroy();
-        var activated = activate(pre);
-        pre.destroy();
-        return activated;
+      var hidden = this.getHeight();
+      var column = function column() {
+        return new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(hidden, 1).allocate();
       };
-      var f = activateGate(this.Wfx, this.Wfa, this.bf, logistic);
-      var i = activateGate(this.Wix, this.Wia, this.bi, logistic);
-      var g = activateGate(this.Wcx, this.Wca, this.bc, tanh);
-      var o = activateGate(this.Wox, this.Woa, this.bo, logistic);
-      var forgetCell = multiply(f, cPrev);
-      var writeCell = multiply(i, g);
-      var c = add(forgetCell, writeCell);
-      forgetCell.destroy();
-      writeCell.destroy();
-      var tanhC = tanh(c);
-      var a = multiply(o, tanhC);
+      var f = column();
+      var i = column();
+      var g = column();
+      var o = column();
+      var c = column();
+      var a = column();
+      var tanhC = column();
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_lstm_forward", [x, aPrev, cPrev, this.Wfx, this.Wfa, this.bf, this.Wix, this.Wia, this.bi, this.Wcx, this.Wca, this.bc, this.Wox, this.Woa, this.bo], [f, i, g, o, c, a, tanhC]);
       var y = null;
       if (!this.returnHidden) {
+        var dot = ops.dot,
+          add = ops.add,
+          softmax = ops.softmax;
         var projected = dot(this.Wya, a);
         var logits = add(projected, this.by);
         projected.destroy();
@@ -4077,8 +3961,8 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
       x.set(start);
       var a = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(hidden, 1).allocate();
       var c = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(hidden, 1).allocate();
-      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref5) {
-        var setZeros = _ref5.setZeros;
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref6) {
+        var setZeros = _ref6.setZeros;
         setZeros(a);
         setZeros(c);
       });
@@ -4137,7 +4021,7 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
   }, {
     key: "build",
     value: function build(weights) {
-      var _this6 = this;
+      var _this5 = this;
       if (!weights) {
         return;
       }
@@ -4146,10 +4030,10 @@ var LSTMLayer = /*#__PURE__*/function (_AbstractLayer) {
         if (!spec) {
           return;
         }
-        if (_this6[key]) {
-          _this6[key].destroy();
+        if (_this5[key]) {
+          _this5[key].destroy();
         }
-        _this6[key] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(spec.rows, spec.cols).allocate().set(spec.data);
+        _this5[key] = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(spec.rows, spec.cols).allocate().set(spec.data);
       };
       ["Wfx", "Wfa", "bf", "Wix", "Wia", "bi", "Wcx", "Wca", "bc", "Wox", "Woa", "bo", "Wya", "by"].forEach(assign);
     }
@@ -6129,7 +6013,8 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   VocabularyTrainer: () => (/* binding */ VocabularyTrainer)
 /* harmony export */ });
 /* harmony import */ var _AbstractTrainer__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractTrainer */ "./src/typescript/Network/Trainer/AbstractTrainer.ts");
-/* harmony import */ var _types__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../types */ "./src/typescript/types.ts");
+/* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../Math */ "./src/typescript/Math/index.ts");
+/* harmony import */ var _types__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ../../types */ "./src/typescript/types.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
@@ -6143,6 +6028,7 @@ function _isNativeReflectConstruct() { try { var t = !Boolean.prototype.valueOf.
 function _getPrototypeOf(t) { return _getPrototypeOf = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function (t) { return t.__proto__ || Object.getPrototypeOf(t); }, _getPrototypeOf(t); }
 function _inherits(t, e) { if ("function" != typeof e && null !== e) throw new TypeError("Super expression must either be null or a function"); t.prototype = Object.create(e && e.prototype, { constructor: { value: t, writable: !0, configurable: !0 } }), Object.defineProperty(t, "prototype", { writable: !1 }), e && _setPrototypeOf(t, e); }
 function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function (t, e) { return t.__proto__ = e, t; }, _setPrototypeOf(t, e); }
+
 
 
 var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
@@ -6159,7 +6045,7 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
         throw new Error("VocabularyTrainer.train expects a DatasetVocabulary.");
       }
       var network = this.network;
-      var nextCharacter = this.network.getLastLayer().getType() === _types__WEBPACK_IMPORTED_MODULE_1__.LayerType.dense;
+      var nextCharacter = this.network.getLastLayer().getType() === _types__WEBPACK_IMPORTED_MODULE_2__.LayerType.dense;
       var step = 0;
       this.optimizer.setBatchSize(1);
       this.optimizer.setLearningRate(this.learningRate);
@@ -6260,29 +6146,23 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
   }, {
     key: "crossEntropyVector",
     value: function crossEntropyVector(output, target) {
-      var prediction = output.get();
-      var expected = target.get();
-      for (var i = 0; i < prediction.length; i += 1) {
-        if (expected[i] > 0.5) {
-          return -Math.log(Math.max(prediction[i], 1e-12));
-        }
-      }
-      return 0;
+      var loss = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate();
+      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_one_hot_nll", [output, target], [loss]);
+      var value = loss.get()[0];
+      loss.destroy();
+      return value;
     }
   }, {
     key: "crossEntropy",
     value: function crossEntropy(outputs, targets) {
+      if (outputs.length === 0) {
+        return 0;
+      }
       var loss = 0;
       for (var t = 0; t < outputs.length; t += 1) {
-        var prediction = outputs[t].get();
-        var _target = targets[t].get();
-        for (var i = 0; i < prediction.length; i += 1) {
-          if (_target[i] > 0.5) {
-            loss -= Math.log(Math.max(prediction[i], 1e-12));
-          }
-        }
+        loss += this.crossEntropyVector(outputs[t], targets[t]);
       }
-      return outputs.length === 0 ? 0 : loss / outputs.length;
+      return loss / outputs.length;
     }
   }, {
     key: "applyStep",

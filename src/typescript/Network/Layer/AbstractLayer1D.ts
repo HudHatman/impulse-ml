@@ -127,16 +127,8 @@ abstract class AbstractLayer1D extends AbstractLayer {
   }
 
   applyGradients(learningRate: number) {
-    Calc.instance(({ subtract, multiply }) => {
-      const scaledW = multiply(this.gW, learningRate);
-      const updatedW = subtract(this.W, scaledW);
-      scaledW.destroy();
-      this.W.replace(updatedW);
-
-      const scaledB = multiply(this.gb, learningRate);
-      const updatedB = subtract(this.b, scaledB);
-      scaledB.destroy();
-      this.b.replace(updatedB);
+    Calc.usingNumbers([learningRate, 2], ([rate, count]) => {
+      Calc.run("algebra", "algebra_sgd", [rate, count, this.W, this.gW, this.b, this.gb]);
     });
   }
 
@@ -144,7 +136,7 @@ abstract class AbstractLayer1D extends AbstractLayer {
     this.W.destroy();
     this.b.destroy();
     this.W = new CalcMatrix2D(weights["W"].rows, weights["W"].cols).allocate().set(weights.data);
-    this.b = new CalcMatrix2D(weights, weights).allocate().set(weights["b"].data);
+    this.b = new CalcMatrix2D(weights["b"].rows, weights["b"].rows).allocate().set(weights["b"].data);
   }
 }
 

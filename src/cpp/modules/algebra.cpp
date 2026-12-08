@@ -1,4 +1,4 @@
-//#define EIGEN_NO_DEBUG
+#define EIGEN_NO_DEBUG
 #define EIGEN_USE_BLAS
 
 #include "algebra.h"
@@ -14,15 +14,20 @@
 #include <limits>
 #include <type_traits>
 #include <omp.h>
+#include <dlfcn.h>
 
 static bool initialized = false;
 
-void init() {
+static void init() {
     if (initialized) return;
     initialized = true;
     Eigen::initParallel();
-    omp_set_num_threads(12);
-    Eigen::setNbThreads(12);
+    omp_set_num_threads(1);
+    Eigen::setNbThreads(1);
+    auto setThreads = reinterpret_cast<void (*)(int)>(dlsym(RTLD_DEFAULT, "openblas_set_num_threads"));
+    if (setThreads != nullptr) {
+        setThreads(1);
+    }
 }
 
 void algebra_cross_entropy_loss(MEMORY * inputs, MEMORY * outputs) {

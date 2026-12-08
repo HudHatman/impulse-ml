@@ -4,6 +4,7 @@
 #include <eigen3/Eigen/Core>
 #include <eigen3/Eigen/Dense>
 #include <omp.h>
+#include <dlfcn.h>
 #include <v8.h>
 #include <node.h>
 #include <node_buffer.h>
@@ -33,6 +34,10 @@ void SetModulePath(const v8::FunctionCallbackInfo<v8::Value>& args) {
 
     omp_set_num_threads(12);
     Eigen::setNbThreads(12);
+    auto setThreads = reinterpret_cast<void (*)(int)>(dlsym(RTLD_DEFAULT, "openblas_set_num_threads"));
+    if (setThreads != nullptr) {
+        setThreads(12);
+    }
 }
 
 void Addon::GetDriverVersion(const v8::FunctionCallbackInfo <v8::Value> &args) {
