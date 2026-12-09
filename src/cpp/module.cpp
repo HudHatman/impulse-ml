@@ -93,7 +93,7 @@ void Addon::Module::load(const v8::FunctionCallbackInfo <v8::Value> &args) {
     int deviceId = (int) args[0].As<v8::Number>()->IntegerValue(context).ToChecked();
     v8::String::Utf8Value utf8_value(isolate, args[1].As<v8::String>());
     const char* moduleName = *utf8_value;
-    m->load(deviceId, moduleName);
+    m->load(deviceId, moduleName, false);
 
     args.GetReturnValue().Set(instance);
 }

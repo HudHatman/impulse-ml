@@ -635,6 +635,7 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   MinMaxScalingDatasetModifier: () => (/* binding */ MinMaxScalingDatasetModifier)
 /* harmony export */ });
 /* harmony import */ var _AbstractModifier__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractModifier */ "./src/typescript/Dataset/Modifier/AbstractModifier.ts");
+/* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../Math */ "./src/typescript/Math/index.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
@@ -649,6 +650,7 @@ function _getPrototypeOf(t) { return _getPrototypeOf = Object.setPrototypeOf ? O
 function _inherits(t, e) { if ("function" != typeof e && null !== e) throw new TypeError("Super expression must either be null or a function"); t.prototype = Object.create(e && e.prototype, { constructor: { value: t, writable: !0, configurable: !0 } }), Object.defineProperty(t, "prototype", { writable: !1 }), e && _setPrototypeOf(t, e); }
 function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function (t, e) { return t.__proto__ = e, t; }, _setPrototypeOf(t, e); }
 
+
 var MinMaxScalingDatasetModifier = /*#__PURE__*/function (_AbstractModifier) {
   function MinMaxScalingDatasetModifier() {
     _classCallCheck(this, MinMaxScalingDatasetModifier);
@@ -658,7 +660,10 @@ var MinMaxScalingDatasetModifier = /*#__PURE__*/function (_AbstractModifier) {
   return _createClass(MinMaxScalingDatasetModifier, [{
     key: "apply",
     value: function apply(dataset) {
-      dataset.data.replace(dataset.data.minMax());
+      _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.instance(function (_ref) {
+        var minMax = _ref.minMax;
+        dataset.data.replace(minMax(dataset.data));
+      });
       return dataset;
     }
   }]);
@@ -869,9 +874,10 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   Calc: () => (/* binding */ Calc)
 /* harmony export */ });
-/* harmony import */ var _CalcElement__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./CalcElement */ "./src/typescript/Math/CalcElement.ts");
-/* harmony import */ var _Computation__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ./Computation */ "./src/typescript/Math/Computation/index.ts");
-/* harmony import */ var _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./CalcMatrix2D */ "./src/typescript/Math/CalcMatrix2D.ts");
+/* harmony import */ var _main__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ../main */ "./src/typescript/main.ts");
+/* harmony import */ var _CalcElement__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ./CalcElement */ "./src/typescript/Math/CalcElement.ts");
+/* harmony import */ var _Computation__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./Computation */ "./src/typescript/Math/Computation/index.ts");
+/* harmony import */ var _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(/*! ./CalcMatrix2D */ "./src/typescript/Math/CalcMatrix2D.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
@@ -882,18 +888,19 @@ function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e 
 
 
 
+
 var kernelRunners = new Map();
 
 // loadModule dlopens the algebra library and builds V8 function templates.
 // The native function pointer stays valid, so each kernel is bound once.
 function kernelRunner(module, kernel) {
   var async = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : false;
-  var key = "".concat(module, ":").concat(kernel, ":").concat(async ? 1 : 0);
+  var key = "".concat((0,_Computation__WEBPACK_IMPORTED_MODULE_2__.getProcessor)(), ":").concat(module, ":").concat(kernel, ":").concat(async ? 1 : 0);
   var cached = kernelRunners.get(key);
   if (cached) {
     return cached;
   }
-  var device = (0,_Computation__WEBPACK_IMPORTED_MODULE_1__.getDevice)();
+  var device = (0,_Computation__WEBPACK_IMPORTED_MODULE_2__.getDevice)();
   var loaded = device.loadModule(module);
   var fn = loaded.loadFunction(kernel);
   var runner = function runner(input, output) {
@@ -961,6 +968,58 @@ var Calc = /*#__PURE__*/function () {
     value: function get() {
       return new Calc();
     }
+
+    // The active processor. Matrices allocated after the switch are born there.
+  }, {
+    key: "processor",
+    value: function processor() {
+      return (0,_Computation__WEBPACK_IMPORTED_MODULE_2__.getProcessor)();
+    }
+  }, {
+    key: "useCPU",
+    value: function useCPU() {
+      var _native = (0,_main__WEBPACK_IMPORTED_MODULE_0__.load)();
+      (0,_Computation__WEBPACK_IMPORTED_MODULE_2__.setDevice)(new _native.Device.CPU());
+      (0,_Computation__WEBPACK_IMPORTED_MODULE_2__.setProcessor)("cpu");
+      kernelRunners.clear();
+    }
+  }, {
+    key: "useGPU",
+    value: function useGPU() {
+      var deviceId = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 0;
+      var _native2 = (0,_main__WEBPACK_IMPORTED_MODULE_0__.load)();
+      (0,_Computation__WEBPACK_IMPORTED_MODULE_2__.setDevice)(new _native2.Device.GPU(deviceId));
+      (0,_Computation__WEBPACK_IMPORTED_MODULE_2__.setProcessor)("gpu");
+      kernelRunners.clear();
+    }
+
+    // Move every matrix and scalar reachable from target onto the active processor.
+    // Already-resident buffers stay where they are.
+  }, {
+    key: "reside",
+    value: function reside(target, seen) {
+      if (target === null || _typeof(target) !== "object") {
+        return;
+      }
+      var seenSet = seen !== null && seen !== void 0 ? seen : new Set();
+      if (seenSet.has(target)) {
+        return;
+      }
+      seenSet.add(target);
+      var record = target;
+      if (typeof record.getMemory === "function" && typeof record.reside === "function") {
+        record.reside();
+      }
+      if (Array.isArray(target)) {
+        target.forEach(function (item) {
+          return Calc.reside(item, seenSet);
+        });
+        return;
+      }
+      Object.keys(record).forEach(function (key) {
+        Calc.reside(record[key], seenSet);
+      });
+    }
   }, {
     key: "run",
     value: function run(module, kernel, input) {
@@ -971,7 +1030,7 @@ var Calc = /*#__PURE__*/function () {
     key: "usingNumbers",
     value: function usingNumbers(values, fn) {
       var scalars = values.map(function (value) {
-        return new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([value]);
+        return new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([value]);
       });
       try {
         return fn(scalars);
@@ -991,21 +1050,21 @@ var Calc = /*#__PURE__*/function () {
         newInstance: function newInstance() {
           var width = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 1;
           var height = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 1;
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(width, height).allocate();
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(width, height).allocate();
           return result;
         },
         forwardPropagation: function forwardPropagation(input, W, b) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(W.rows(), input.cols()).allocate();
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(W.rows(), input.cols()).allocate();
           new Calc().exec("algebra", "algebra_forward_propagation", false)([W, input, b, result]);
           return result;
         },
         sum: function sum(m) {
-          var result = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([0]);
+          var result = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([0]);
           new Calc().exec("algebra", "algebra_sum", false)([m, result]);
           return result;
         },
         pow: function pow(m, _pow) {
-          var exponent = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([_pow]);
+          var exponent = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([_pow]);
           new Calc().exec("algebra", "algebra_pow", false)([m, exponent]);
           exponent.destroy();
           return m;
@@ -1015,35 +1074,35 @@ var Calc = /*#__PURE__*/function () {
           return m;
         },
         oneMinus: function oneMinus(m) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), m.cols()).allocate();
           new Calc().exec("algebra", "algebra_one_minus", false)([m, result]);
           return result;
         },
         tanh: function tanh(m) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), m.cols()).allocate();
           new Calc().exec("algebra", "algebra_tanh", false)([m, result]);
           return result;
         },
         logistic: function logistic(m) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), m.cols()).allocate();
           new Calc().exec("algebra", "algebra_logistic_forward_propagation", false)([m, result]);
           return result;
         },
         tanhDerivative: function tanhDerivative(m) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), m.cols()).allocate();
           new Calc().exec("algebra", "algebra_tanh_derivative", false)([m, result]);
           return result;
         },
         setRandom: function setRandom(m, number) {
-          var nb = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([number]);
+          var nb = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([number]);
           new Calc().exec("matrix", "matrix_set_random", false)([m, nb]);
           nb.destroy();
           return m;
         },
         add: function add(m, n) {
           if (typeof n === "number") {
-            var num = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([n]);
-            var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+            var num = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([n]);
+            var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), m.cols()).allocate();
             new Calc().exec("algebra", "algebra_add_number", false)([m, num, result]);
             num.destroy();
             return result;
@@ -1051,27 +1110,27 @@ var Calc = /*#__PURE__*/function () {
             if (m.rows() !== n.rows() || m.cols() !== n.cols()) {
               throw new Error("Add - dimension error");
             }
-            var _result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+            var _result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), m.cols()).allocate();
             new Calc().exec("algebra", "algebra_add_matrix", false)([m, n, _result]);
             return _result;
           }
         },
         leakyRelu: function leakyRelu(m, alpha) {
-          var scale = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([alpha]);
+          var scale = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([alpha]);
           new Calc().exec("algebra", "algebra_leaky_relu", false)([m, scale]);
           scale.destroy();
           return m;
         },
         leakyReluBackPropagation: function leakyReluBackPropagation(m, alpha) {
-          var scale = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([alpha]);
+          var scale = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([alpha]);
           new Calc().exec("algebra", "algebra_leaky_reluBackpropagation", false)([m, scale]);
           scale.destroy();
           return m;
         },
         subtract: function subtract(m, num) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), m.cols()).allocate();
           if (typeof num === "number") {
-            var _num = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([num]);
+            var _num = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([num]);
             new Calc().exec("algebra", "algebra_subtract", false)([m, _num, result]);
             _num.destroy();
           } else {
@@ -1083,9 +1142,9 @@ var Calc = /*#__PURE__*/function () {
           return result;
         },
         multiply: function multiply(m, n) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), m.cols()).allocate();
           if (typeof n === "number") {
-            var _n = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([n]);
+            var _n = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([n]);
             new Calc().exec("algebra", "algebra_multiply_number", false)([m, _n, result]);
             _n.destroy();
           } else {
@@ -1097,18 +1156,18 @@ var Calc = /*#__PURE__*/function () {
           return result;
         },
         rowwiseSum: function rowwiseSum(m) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), 1).allocate();
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), 1).allocate();
           new Calc().exec("algebra", "algebra_rowwise_sum", false)([m, result]);
           return result;
         },
         transpose: function transpose(m) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.cols(), m.rows()).allocate();
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.cols(), m.rows()).allocate();
           new Calc().exec("matrix", "matrix_transpose", false)([m, result]);
           return result;
         },
         divide: function divide(m, nOrNumber) {
           if (typeof nOrNumber === "number") {
-            var num = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([nOrNumber]);
+            var num = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([nOrNumber]);
             new Calc().exec("algebra", "algebra_divide_number", false)([m, num]);
             num.destroy();
             return m;
@@ -1121,7 +1180,7 @@ var Calc = /*#__PURE__*/function () {
           }
         },
         dot: function dot(m, n) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), n.cols()).allocate();
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), n.cols()).allocate();
           if (n.rows() !== m.cols()) {
             console.trace();
             throw new Error("DOT - Dimension error");
@@ -1133,31 +1192,36 @@ var Calc = /*#__PURE__*/function () {
           new Calc().exec("algebra", "algebra_softmax", false)([m]);
           return m;
         },
+        minMax: function minMax(m) {
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+          new Calc().exec("algebra", "algebra_min_max", false)([m, result]);
+          return m;
+        },
         row: function row(m, index) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(1, m.cols()).allocate();
-          var at = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([index]);
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(1, m.cols()).allocate();
+          var at = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([index]);
           new Calc().exec("matrix", "matrix_row", false)([m, at, result]);
           at.destroy();
           return result;
         },
         col: function col(m, index) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), 1).allocate();
-          var at = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([index]);
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), 1).allocate();
+          var at = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([index]);
           new Calc().exec("matrix", "matrix_col", false)([m, at, result]);
           at.destroy();
           return result;
         },
         maxCoeff: function maxCoeff(m) {
-          var result = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate();
+          var result = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate();
           new Calc().exec("algebra", "algebra_max_coeff", false)([m, result]);
           return result;
         },
         block: function block(m, rowOffset, colOffset, numRows, numCols) {
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(numRows, numCols).allocate();
-          var _rowOffset = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([rowOffset]);
-          var _colOffset = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([colOffset]);
-          var _numRows = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([numRows]);
-          var _numCols = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([numCols]);
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(numRows, numCols).allocate();
+          var _rowOffset = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([rowOffset]);
+          var _colOffset = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([colOffset]);
+          var _numRows = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([numRows]);
+          var _numCols = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([numCols]);
           new Calc().exec("matrix", "matrix_block", false)([m, _rowOffset, _colOffset, _numRows, _numCols, result]);
           _rowOffset.destroy();
           _colOffset.destroy();
@@ -1166,27 +1230,27 @@ var Calc = /*#__PURE__*/function () {
           return result;
         },
         crossEntropyLoss: function crossEntropyLoss(correctOutput, predictions, epsilon) {
-          var _epsilon = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([epsilon]);
-          var result = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate();
+          var _epsilon = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([epsilon]);
+          var result = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate();
           new Calc().exec("algebra", "algebra_cross_entropy_loss", false)([correctOutput, predictions, _epsilon], [result]);
           _epsilon.destroy();
           return result;
         },
         adamOptimize: function adamOptimize(W, b, gW, gb, vW, vb, sW, sb, learningRate, beta1, beta2, epsilon, t) {
           // Allocate memory for the results
-          var updatedW = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(W.rows(), W.cols()).allocate();
-          var updatedB = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(b.rows(), b.cols()).allocate();
-          var updatedVW = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(vW.rows(), vW.cols()).allocate();
-          var updatedVB = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(vb.rows(), vb.cols()).allocate();
-          var updatedSW = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(sW.rows(), sW.cols()).allocate();
-          var updatedSB = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(sb.rows(), sb.cols()).allocate();
+          var updatedW = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(W.rows(), W.cols()).allocate();
+          var updatedB = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(b.rows(), b.cols()).allocate();
+          var updatedVW = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(vW.rows(), vW.cols()).allocate();
+          var updatedVB = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(vb.rows(), vb.cols()).allocate();
+          var updatedSW = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(sW.rows(), sW.cols()).allocate();
+          var updatedSB = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(sb.rows(), sb.cols()).allocate();
 
           // Create CalcScalar instances for numbers
-          var _learningRate = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([learningRate]);
-          var _beta1 = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([beta1]);
-          var _beta2 = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([beta2]);
-          var _epsilon = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([epsilon]);
-          var _t = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([t]);
+          var _learningRate = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([learningRate]);
+          var _beta1 = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([beta1]);
+          var _beta2 = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([beta2]);
+          var _epsilon = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([epsilon]);
+          var _t = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([t]);
 
           // Call the C++ function
           new Calc().exec("algebra", "algebra_adam_optimize", false)([W, b, gW, gb, vW, vb, sW, sb, _learningRate, _beta1, _beta2, _epsilon, _t],
@@ -1201,15 +1265,15 @@ var Calc = /*#__PURE__*/function () {
           return [updatedW, updatedB, updatedVW, updatedVB, updatedSW, updatedSB];
         },
         setMin: function setMin(m, number) {
-          var nb = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([number]);
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+          var nb = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([number]);
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), m.cols()).allocate();
           new Calc().exec("matrix", "matrix_set_min", false)([m, nb, result]);
           nb.destroy();
           return result;
         },
         setMax: function setMax(m, number) {
-          var nb = new _CalcElement__WEBPACK_IMPORTED_MODULE_0__.CalcScalar().allocate().set([number]);
-          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_2__.CalcMatrix2D(m.rows(), m.cols()).allocate();
+          var nb = new _CalcElement__WEBPACK_IMPORTED_MODULE_1__.CalcScalar().allocate().set([number]);
+          var result = new _CalcMatrix2D__WEBPACK_IMPORTED_MODULE_3__.CalcMatrix2D(m.rows(), m.cols()).allocate();
           new Calc().exec("matrix", "matrix_set_max", false)([m, nb, result]);
           nb.destroy();
           return result;
@@ -1355,6 +1419,17 @@ var CalcElement = /*#__PURE__*/function () {
       var depth = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : 1;
       this._dims = [width, height, depth];
       this.allocate();
+      return this;
+    }
+
+    // One move onto the processor selected by Calc.useGPU or Calc.useCPU.
+  }, {
+    key: "reside",
+    value: function reside() {
+      this._device = (0,_Computation__WEBPACK_IMPORTED_MODULE_0__.getDevice)();
+      if (this._allocated && this._memory && typeof this._memory.reside === "function") {
+        this._memory.reside((0,_Computation__WEBPACK_IMPORTED_MODULE_0__.getProcessor)() === "gpu");
+      }
       return this;
     }
   }, {
@@ -1702,7 +1777,9 @@ var CalcRowVector = /*#__PURE__*/function (_CalcElement) {
 __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   getDevice: () => (/* reexport safe */ _utils__WEBPACK_IMPORTED_MODULE_0__.getDevice),
-/* harmony export */   setDevice: () => (/* reexport safe */ _utils__WEBPACK_IMPORTED_MODULE_0__.setDevice)
+/* harmony export */   getProcessor: () => (/* reexport safe */ _utils__WEBPACK_IMPORTED_MODULE_0__.getProcessor),
+/* harmony export */   setDevice: () => (/* reexport safe */ _utils__WEBPACK_IMPORTED_MODULE_0__.setDevice),
+/* harmony export */   setProcessor: () => (/* reexport safe */ _utils__WEBPACK_IMPORTED_MODULE_0__.setProcessor)
 /* harmony export */ });
 /* harmony import */ var _utils__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./utils */ "./src/typescript/Math/Computation/utils.ts");
 
@@ -1719,13 +1796,22 @@ __webpack_require__.r(__webpack_exports__);
 __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   getDevice: () => (/* binding */ getDevice),
-/* harmony export */   setDevice: () => (/* binding */ setDevice)
+/* harmony export */   getProcessor: () => (/* binding */ getProcessor),
+/* harmony export */   setDevice: () => (/* binding */ setDevice),
+/* harmony export */   setProcessor: () => (/* binding */ setProcessor)
 /* harmony export */ });
 /* harmony import */ var _main__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ../../main */ "./src/typescript/main.ts");
 
 var currentDevice = null;
+var processor = "cpu";
 var setDevice = function setDevice(device) {
   currentDevice = device;
+};
+var getProcessor = function getProcessor() {
+  return processor;
+};
+var setProcessor = function setProcessor(value) {
+  processor = value;
 };
 var getDevice = function getDevice() {
   if (!currentDevice) {
@@ -1847,7 +1933,8 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   AbstractNetworkBuilder: () => (/* binding */ AbstractNetworkBuilder)
 /* harmony export */ });
-/* harmony import */ var _Layer_Backpropagation_BackpropagationFactory__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ../Layer/Backpropagation/BackpropagationFactory */ "./src/typescript/Network/Layer/Backpropagation/BackpropagationFactory.ts");
+/* harmony import */ var _Math_Calc__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ../../Math/Calc */ "./src/typescript/Math/Calc.ts");
+/* harmony import */ var _Layer_Backpropagation_BackpropagationFactory__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../Layer/Backpropagation/BackpropagationFactory */ "./src/typescript/Network/Layer/Backpropagation/BackpropagationFactory.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
@@ -1855,6 +1942,7 @@ function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), 
 function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
 function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
 function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+
 
 var AbstractNetworkBuilder = /*#__PURE__*/function () {
   function AbstractNetworkBuilder(dimension) {
@@ -1878,7 +1966,8 @@ var AbstractNetworkBuilder = /*#__PURE__*/function () {
         layer.transition(this.lastLayer);
       }
       layer.configure();
-      layer.setBackPropagation(_Layer_Backpropagation_BackpropagationFactory__WEBPACK_IMPORTED_MODULE_0__.BackpropagationFactory.create(this.lastLayer, layer));
+      layer.setBackPropagation(_Layer_Backpropagation_BackpropagationFactory__WEBPACK_IMPORTED_MODULE_1__.BackpropagationFactory.create(this.lastLayer, layer));
+      _Math_Calc__WEBPACK_IMPORTED_MODULE_0__.Calc.reside(layer);
       this.network.addLayer(layer);
       this.lastLayer = layer;
       return this;
@@ -1905,10 +1994,11 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   NetworkBuilder: () => (/* binding */ NetworkBuilder)
 /* harmony export */ });
 /* harmony import */ var _AbstractNetworkBuilder__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractNetworkBuilder */ "./src/typescript/Network/Builder/AbstractNetworkBuilder.ts");
-/* harmony import */ var _index__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../index */ "./src/typescript/Network/index.ts");
-/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! fs */ "fs");
-/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_2___default = /*#__PURE__*/__webpack_require__.n(fs__WEBPACK_IMPORTED_MODULE_2__);
-/* harmony import */ var _Layer__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(/*! ../Layer */ "./src/typescript/Network/Layer/index.ts");
+/* harmony import */ var _Math_Calc__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../Math/Calc */ "./src/typescript/Math/Calc.ts");
+/* harmony import */ var _index__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ../index */ "./src/typescript/Network/index.ts");
+/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_3__ = __webpack_require__(/*! fs */ "fs");
+/* harmony import */ var fs__WEBPACK_IMPORTED_MODULE_3___default = /*#__PURE__*/__webpack_require__.n(fs__WEBPACK_IMPORTED_MODULE_3__);
+/* harmony import */ var _Layer__WEBPACK_IMPORTED_MODULE_4__ = __webpack_require__(/*! ../Layer */ "./src/typescript/Network/Layer/index.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
@@ -1926,6 +2016,7 @@ function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf 
 
 
 
+
 var NetworkBuilder = /*#__PURE__*/function (_AbstractNetworkBuild) {
   function NetworkBuilder() {
     _classCallCheck(this, NetworkBuilder);
@@ -1936,18 +2027,24 @@ var NetworkBuilder = /*#__PURE__*/function (_AbstractNetworkBuild) {
     key: "configure",
     value: function configure(dimension) {
       this.dimensions = dimension;
-      this.network = new _index__WEBPACK_IMPORTED_MODULE_1__.Network(this.dimensions);
+      this.network = new _index__WEBPACK_IMPORTED_MODULE_2__.Network(this.dimensions);
     }
   }, {
     key: "firstLayerTransition",
     value: function firstLayerTransition(layer) {
+      if (this.dimensions.length === 3 && layer.is3D()) {
+        layer.setWidth(this.dimensions[0]);
+        layer.setHeight(this.dimensions[1]);
+        layer.setDepth(this.dimensions[2]);
+        return;
+      }
       layer.setWidth(this.dimensions[0]);
     }
   }], [{
     key: "fromJSON",
     value: function fromJSON(jsonPath) {
       return new Promise(function (resolve, reject) {
-        fs__WEBPACK_IMPORTED_MODULE_2__.readFile(jsonPath, function (err, data) {
+        fs__WEBPACK_IMPORTED_MODULE_3__.readFile(jsonPath, function (err, data) {
           if (err) {
             reject(err);
             return;
@@ -1957,44 +2054,55 @@ var NetworkBuilder = /*#__PURE__*/function (_AbstractNetworkBuild) {
           json["layers"].forEach(function (layerData) {
             var layerClass = null;
             if (layerData["type"] === "logistic") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.LogisticLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.LogisticLayer;
             } else if (layerData["type"] === "softmax") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.SoftmaxLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.SoftmaxLayer;
             } else if (layerData["type"] === "relu") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.ReluLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.ReluLayer;
             } else if (layerData["type"] === "purelin") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.PurelinLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.PurelinLayer;
             } else if (layerData["type"] === "tanh") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.TanhLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.TanhLayer;
             } else if (layerData["type"] === "lstm") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.LSTMLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.LSTMLayer;
             } else if (layerData["type"] === "rnn") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.RNNLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.RNNLayer;
             } else if (layerData["type"] === "embedding") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.EmbeddingLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.EmbeddingLayer;
             } else if (layerData["type"] === "concatenate") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.ConcatenateLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.ConcatenateLayer;
             } else if (layerData["type"] === "attention") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.AttentionWeightedAverageLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.AttentionWeightedAverageLayer;
             } else if (layerData["type"] === "multihead") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.MultiHeadAttentionLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.MultiHeadAttentionLayer;
             } else if (layerData["type"] === "layernorm") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.LayerNormLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.LayerNormLayer;
             } else if (layerData["type"] === "gelu") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.GELULayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.GELULayer;
             } else if (layerData["type"] === "linear") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.TokenLinearLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.TokenLinearLayer;
             } else if (layerData["type"] === "residual") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.ResidualAddLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.ResidualAddLayer;
             } else if (layerData["type"] === "last") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.LastTokenLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.LastTokenLayer;
             } else if (layerData["type"] === "dense") {
-              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_3__.DenseLayer;
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.DenseLayer;
+            } else if (layerData["type"] === "convolution") {
+              layerClass = _Layer__WEBPACK_IMPORTED_MODULE_4__.ConvolutionLayer;
             }
             builder.createLayer(layerClass, function (layer) {
               var tunable = layer;
               if (layerData.heads && tunable.setHeads) {
                 tunable.setHeads(layerData.heads);
+              }
+              if (typeof layerData.kernel === "number" && tunable.setKernelSize) {
+                tunable.setKernelSize(layerData.kernel);
+              }
+              if (typeof layerData.stride === "number" && tunable.setStride) {
+                tunable.setStride(layerData.stride);
+              }
+              if (typeof layerData.padding === "number" && tunable.setPadding) {
+                tunable.setPadding(layerData.padding);
               }
               if (layerData.returnHidden && tunable.setReturnHidden) {
                 tunable.setReturnHidden(true);
@@ -2013,6 +2121,7 @@ var NetworkBuilder = /*#__PURE__*/function (_AbstractNetworkBuild) {
           var network = builder.getNetwork();
           network.getLayers().forEach(function (layer, i) {
             layer.build(json["layers"][i]["weights"]);
+            _Math_Calc__WEBPACK_IMPORTED_MODULE_1__.Calc.reside(layer);
           });
           resolve(network);
         });
@@ -2312,10 +2421,13 @@ var AbstractLayer1D = /*#__PURE__*/function (_AbstractLayer) {
   }, {
     key: "build",
     value: function build(weights) {
+      if (!weights || !weights.W || !weights.b) {
+        return;
+      }
       this.W.destroy();
       this.b.destroy();
-      this.W = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(weights["W"].rows, weights["W"].cols).allocate().set(weights.data);
-      this.b = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(weights["b"].rows, weights["b"].rows).allocate().set(weights["b"].data);
+      this.W = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
+      this.b = new _Math__WEBPACK_IMPORTED_MODULE_1__.CalcMatrix2D(weights.b.rows, weights.b.cols).allocate().set(weights.b.data);
     }
   }]);
 }(_AbstractLayer__WEBPACK_IMPORTED_MODULE_0__.AbstractLayer);
@@ -2787,6 +2899,51 @@ var BackpropagationConcatenate = /*#__PURE__*/function (_AbstractBackPropagat) {
 
 /***/ },
 
+/***/ "./src/typescript/Network/Layer/Backpropagation/BackpropagationConvolution.ts"
+/*!************************************************************************************!*\
+  !*** ./src/typescript/Network/Layer/Backpropagation/BackpropagationConvolution.ts ***!
+  \************************************************************************************/
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.r(__webpack_exports__);
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   BackpropagationConvolution: () => (/* binding */ BackpropagationConvolution)
+/* harmony export */ });
+/* harmony import */ var _AbstractBackpropagation__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ./AbstractBackpropagation */ "./src/typescript/Network/Layer/Backpropagation/AbstractBackpropagation.ts");
+function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
+function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
+function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
+function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
+function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+function _callSuper(t, o, e) { return o = _getPrototypeOf(o), _possibleConstructorReturn(t, _isNativeReflectConstruct() ? Reflect.construct(o, e || [], _getPrototypeOf(t).constructor) : o.apply(t, e)); }
+function _possibleConstructorReturn(t, e) { if (e && ("object" == _typeof(e) || "function" == typeof e)) return e; if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined"); return _assertThisInitialized(t); }
+function _assertThisInitialized(e) { if (void 0 === e) throw new ReferenceError("this hasn't been initialised - super() hasn't been called"); return e; }
+function _isNativeReflectConstruct() { try { var t = !Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function () {})); } catch (t) {} return (_isNativeReflectConstruct = function _isNativeReflectConstruct() { return !!t; })(); }
+function _getPrototypeOf(t) { return _getPrototypeOf = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function (t) { return t.__proto__ || Object.getPrototypeOf(t); }, _getPrototypeOf(t); }
+function _inherits(t, e) { if ("function" != typeof e && null !== e) throw new TypeError("Super expression must either be null or a function"); t.prototype = Object.create(e && e.prototype, { constructor: { value: t, writable: !0, configurable: !0 } }), Object.defineProperty(t, "prototype", { writable: !1 }), e && _setPrototypeOf(t, e); }
+function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function (t, e) { return t.__proto__ = e, t; }, _setPrototypeOf(t, e); }
+
+var BackpropagationConvolution = /*#__PURE__*/function (_AbstractBackPropagat) {
+  function BackpropagationConvolution() {
+    _classCallCheck(this, BackpropagationConvolution);
+    return _callSuper(this, BackpropagationConvolution, arguments);
+  }
+  _inherits(BackpropagationConvolution, _AbstractBackPropagat);
+  return _createClass(BackpropagationConvolution, [{
+    key: "propagate",
+    value: function propagate(input, numberOfExamples, layer, sigma, isLastLayer) {
+      if (Array.isArray(input) || Array.isArray(sigma)) {
+        throw new Error("ConvolutionLayer expects a batch matrix.");
+      }
+      var source = this.previousLayer !== null ? this.previousLayer.A : input;
+      return layer.backwardPass(source, sigma, numberOfExamples, isLastLayer);
+    }
+  }]);
+}(_AbstractBackpropagation__WEBPACK_IMPORTED_MODULE_0__.AbstractBackPropagation);
+
+/***/ },
+
 /***/ "./src/typescript/Network/Layer/Backpropagation/BackpropagationEmbedding.ts"
 /*!**********************************************************************************!*\
   !*** ./src/typescript/Network/Layer/Backpropagation/BackpropagationEmbedding.ts ***!
@@ -2884,12 +3041,14 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _BackpropagationTokenLinear__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(/*! ./BackpropagationTokenLinear */ "./src/typescript/Network/Layer/Backpropagation/BackpropagationTokenLinear.ts");
 /* harmony import */ var _BackpropagationResidual__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(/*! ./BackpropagationResidual */ "./src/typescript/Network/Layer/Backpropagation/BackpropagationResidual.ts");
 /* harmony import */ var _BackpropagationLastToken__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__(/*! ./BackpropagationLastToken */ "./src/typescript/Network/Layer/Backpropagation/BackpropagationLastToken.ts");
+/* harmony import */ var _BackpropagationConvolution__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__(/*! ./BackpropagationConvolution */ "./src/typescript/Network/Layer/Backpropagation/BackpropagationConvolution.ts");
 function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
 function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
 function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
 function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
 function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
 function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+
 
 
 
@@ -2932,6 +3091,8 @@ var BackpropagationFactory = /*#__PURE__*/function () {
         return new _BackpropagationResidual__WEBPACK_IMPORTED_MODULE_11__.BackpropagationResidual(layer, previousLayer);
       } else if (layer.getType() === _types__WEBPACK_IMPORTED_MODULE_0__.LayerType.last) {
         return new _BackpropagationLastToken__WEBPACK_IMPORTED_MODULE_12__.BackpropagationLastToken(layer, previousLayer);
+      } else if (layer.getType() === _types__WEBPACK_IMPORTED_MODULE_0__.LayerType.convolution) {
+        return new _BackpropagationConvolution__WEBPACK_IMPORTED_MODULE_13__.BackpropagationConvolution(layer, previousLayer);
       } else {
         return new _Backpropagation1Dto1D__WEBPACK_IMPORTED_MODULE_3__.Backpropagation1Dto1D(layer, previousLayer);
       }
@@ -3782,6 +3943,571 @@ var ConcatenateLayer = /*#__PURE__*/function (_AbstractLayer) {
     }
   }]);
 }(_AbstractLayer__WEBPACK_IMPORTED_MODULE_2__.AbstractLayer);
+
+
+/***/ },
+
+/***/ "./src/typescript/Network/Layer/Convolution.ts"
+/*!*****************************************************!*\
+  !*** ./src/typescript/Network/Layer/Convolution.ts ***!
+  \*****************************************************/
+(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+
+__webpack_require__.r(__webpack_exports__);
+/* harmony export */ __webpack_require__.d(__webpack_exports__, {
+/* harmony export */   ConvolutionLayer: () => (/* binding */ ConvolutionLayer)
+/* harmony export */ });
+/* harmony import */ var _Math__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! ../../Math */ "./src/typescript/Math/index.ts");
+/* harmony import */ var _types__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ../../types */ "./src/typescript/types.ts");
+/* harmony import */ var _AbstractLayer__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./AbstractLayer */ "./src/typescript/Network/Layer/AbstractLayer.ts");
+function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, _typeof(o); }
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
+function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError("Cannot call a class as a function"); }
+function _defineProperties(e, r) { for (var t = 0; t < r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, "value" in o && (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
+function _createClass(e, r, t) { return r && _defineProperties(e.prototype, r), t && _defineProperties(e, t), Object.defineProperty(e, "prototype", { writable: !1 }), e; }
+function _callSuper(t, o, e) { return o = _getPrototypeOf(o), _possibleConstructorReturn(t, _isNativeReflectConstruct() ? Reflect.construct(o, e || [], _getPrototypeOf(t).constructor) : o.apply(t, e)); }
+function _possibleConstructorReturn(t, e) { if (e && ("object" == _typeof(e) || "function" == typeof e)) return e; if (void 0 !== e) throw new TypeError("Derived constructors may only return object or undefined"); return _assertThisInitialized(t); }
+function _assertThisInitialized(e) { if (void 0 === e) throw new ReferenceError("this hasn't been initialised - super() hasn't been called"); return e; }
+function _isNativeReflectConstruct() { try { var t = !Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function () {})); } catch (t) {} return (_isNativeReflectConstruct = function _isNativeReflectConstruct() { return !!t; })(); }
+function _superPropGet(t, o, e, r) { var p = _get(_getPrototypeOf(1 & r ? t.prototype : t), o, e); return 2 & r && "function" == typeof p ? function (t) { return p.apply(e, t); } : p; }
+function _get() { return _get = "undefined" != typeof Reflect && Reflect.get ? Reflect.get.bind() : function (e, t, r) { var p = _superPropBase(e, t); if (p) { var n = Object.getOwnPropertyDescriptor(p, t); return n.get ? n.get.call(arguments.length < 3 ? e : r) : n.value; } }, _get.apply(null, arguments); }
+function _superPropBase(t, o) { for (; !{}.hasOwnProperty.call(t, o) && null !== (t = _getPrototypeOf(t));); return t; }
+function _getPrototypeOf(t) { return _getPrototypeOf = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function (t) { return t.__proto__ || Object.getPrototypeOf(t); }, _getPrototypeOf(t); }
+function _inherits(t, e) { if ("function" != typeof e && null !== e) throw new TypeError("Super expression must either be null or a function"); t.prototype = Object.create(e && e.prototype, { constructor: { value: t, writable: !0, configurable: !0 } }), Object.defineProperty(t, "prototype", { writable: !1 }), e && _setPrototypeOf(t, e); }
+function _setPrototypeOf(t, e) { return _setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function (t, e) { return t.__proto__ = e, t; }, _setPrototypeOf(t, e); }
+function _defineProperty(e, r, t) { return (r = _toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
+function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol" == _typeof(i) ? i : i + ""; }
+function _toPrimitive(t, r) { if ("object" != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != _typeof(i)) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+
+
+
+var ConvolutionLayer = /*#__PURE__*/function (_AbstractLayer) {
+  function ConvolutionLayer() {
+    var _this;
+    _classCallCheck(this, ConvolutionLayer);
+    _this = _callSuper(this, ConvolutionLayer);
+    _defineProperty(_this, "filters", 8);
+    _defineProperty(_this, "kernel", 3);
+    _defineProperty(_this, "stride", 1);
+    _defineProperty(_this, "padding", 0);
+    _defineProperty(_this, "inputWidth", 0);
+    _defineProperty(_this, "inputHeight", 0);
+    _defineProperty(_this, "inputChannels", 0);
+    var fresh = function fresh() {
+      return new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D();
+    };
+    _this.W = fresh();
+    _this.b = fresh();
+    _this.A = fresh();
+    _this.Z = fresh();
+    _this.gW = fresh();
+    _this.gb = fresh();
+    _this.vW = fresh();
+    _this.vb = fresh();
+    _this.sW = fresh();
+    _this.sb = fresh();
+    _this.dW = fresh();
+    _this.db = fresh();
+    return _this;
+  }
+  _inherits(ConvolutionLayer, _AbstractLayer);
+  return _createClass(ConvolutionLayer, [{
+    key: "setFilters",
+    value: function setFilters(value) {
+      this.filters = value;
+      return this;
+    }
+  }, {
+    key: "setKernelSize",
+    value: function setKernelSize(value) {
+      this.kernel = value;
+      return this;
+    }
+  }, {
+    key: "setStride",
+    value: function setStride(value) {
+      this.stride = value;
+      return this;
+    }
+  }, {
+    key: "setPadding",
+    value: function setPadding(value) {
+      this.padding = value;
+      return this;
+    }
+  }, {
+    key: "setSize",
+    value: function setSize(value) {
+      return this.setFilters(value);
+    }
+  }, {
+    key: "getFilters",
+    value: function getFilters() {
+      return this.filters;
+    }
+  }, {
+    key: "getKernelSize",
+    value: function getKernelSize() {
+      return this.kernel;
+    }
+  }, {
+    key: "getStride",
+    value: function getStride() {
+      return this.stride;
+    }
+  }, {
+    key: "getPadding",
+    value: function getPadding() {
+      return this.padding;
+    }
+  }, {
+    key: "is1D",
+    value: function is1D() {
+      return false;
+    }
+  }, {
+    key: "is3D",
+    value: function is3D() {
+      return true;
+    }
+  }, {
+    key: "getType",
+    value: function getType() {
+      return _types__WEBPACK_IMPORTED_MODULE_1__.LayerType.convolution;
+    }
+  }, {
+    key: "getSize",
+    value: function getSize() {
+      return this.filters;
+    }
+  }, {
+    key: "getOutputWidth",
+    value: function getOutputWidth() {
+      return this.spatial(this.inputWidth);
+    }
+  }, {
+    key: "getOutputHeight",
+    value: function getOutputHeight() {
+      return this.spatial(this.inputHeight);
+    }
+  }, {
+    key: "getOutputDepth",
+    value: function getOutputDepth() {
+      return this.filters;
+    }
+  }, {
+    key: "getOutputFeatureCount",
+    value: function getOutputFeatureCount() {
+      return this.getOutputWidth() * this.getOutputHeight() * this.getOutputDepth();
+    }
+  }, {
+    key: "transition",
+    value: function transition(previousLayer) {
+      _superPropGet(ConvolutionLayer, "transition", this, 3)([previousLayer]);
+      if (previousLayer.is3D()) {
+        this.inputWidth = previousLayer.getOutputWidth();
+        this.inputHeight = previousLayer.getOutputHeight();
+        this.inputChannels = previousLayer.getOutputDepth();
+      } else {
+        var features = previousLayer.is1D() ? previousLayer.getSize() : previousLayer.getOutputFeatureCount();
+        this.readFlat(features);
+      }
+      return this;
+    }
+  }, {
+    key: "configure",
+    value: function configure() {
+      var _this2 = this;
+      if (this.inputWidth === 0 || this.inputHeight === 0) {
+        if (this.getWidth() > 0 && this.getHeight() > 0 && this.getDepth() > 0) {
+          this.inputWidth = this.getWidth();
+          this.inputHeight = this.getHeight();
+          this.inputChannels = this.getDepth();
+        } else {
+          this.readFlat(this.getWidth());
+        }
+      }
+      if (this.filters < 1 || this.kernel < 1 || this.stride < 1 || this.padding < 0) {
+        throw new Error("ConvolutionLayer filters, kernel, and stride must be positive.");
+      }
+      if (this.getOutputWidth() < 1 || this.getOutputHeight() < 1) {
+        throw new Error("ConvolutionLayer kernel does not fit the input. Reduce the kernel or add padding.");
+      }
+      var fanIn = this.patchSize();
+      var fanOut = this.filters;
+      this.W.resize(fanOut, fanIn);
+      this.b.resize(fanOut, 1);
+      this.gW.resize(fanOut, fanIn);
+      this.gb.resize(fanOut, 1);
+      this.vW.resize(fanOut, fanIn);
+      this.vb.resize(fanOut, 1);
+      this.sW.resize(fanOut, fanIn);
+      this.sb.resize(fanOut, 1);
+      this.dW.resize(fanOut, fanIn);
+      this.db.resize(fanOut, 1);
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref) {
+        var setZeros = _ref.setZeros,
+          setRandom = _ref.setRandom;
+        setRandom(_this2.W, Math.sqrt(6) / fanIn);
+        setZeros(_this2.b);
+        setZeros(_this2.gW);
+        setZeros(_this2.gb);
+        setZeros(_this2.vW);
+        setZeros(_this2.vb);
+        setZeros(_this2.sW);
+        setZeros(_this2.sb);
+        setZeros(_this2.dW);
+        setZeros(_this2.db);
+      });
+    }
+  }, {
+    key: "forward",
+    value: function forward(input) {
+      if (Array.isArray(input)) {
+        throw new Error("ConvolutionLayer expects a batch matrix.");
+      }
+      this.assertInput(input);
+      this.Z.destroy();
+      this.A.destroy();
+      var batch = input.cols();
+      var packed = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(this.filters * this.outputSpatial(), batch).allocate();
+      try {
+        for (var offset = 0; offset < batch; offset += ConvolutionLayer.tile) {
+          var count = Math.min(ConvolutionLayer.tile, batch - offset);
+          var image = this.columns(input, offset, count);
+          try {
+            var tile = this.forwardTile(image);
+            try {
+              this.copyColumns(tile, packed, offset);
+            } finally {
+              tile.destroy();
+            }
+          } finally {
+            image.destroy();
+          }
+        }
+      } catch (error) {
+        packed.destroy();
+        throw error;
+      }
+
+      // The layer is linear, so the activation and the pre-activation are the same matrix.
+      this.Z = packed;
+      this.A = packed;
+      return this.A;
+    }
+  }, {
+    key: "backwardPass",
+    value: function backwardPass(input, sigma, numberOfExamples, isLastLayer) {
+      var _this3 = this;
+      var batch = input.cols();
+      var spatial = this.outputSpatial();
+      if (sigma.cols() !== batch || sigma.rows() !== this.filters * spatial) {
+        throw new Error("ConvolutionLayer gradient does not match the convolution output.");
+      }
+      var upstream = sigma;
+      if (isLastLayer) {
+        upstream = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref2) {
+          var subtract = _ref2.subtract;
+          return subtract(_this3.A, sigma);
+        });
+      }
+      var dInput = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(input.rows(), batch).allocate();
+      var accW = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(this.filters, this.patchSize()).allocate();
+      var accB = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(this.filters, 1).allocate();
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref3) {
+        var setZeros = _ref3.setZeros;
+        setZeros(dInput);
+        setZeros(accW);
+        setZeros(accB);
+      });
+      try {
+        var _loop = function _loop() {
+          var count = Math.min(ConvolutionLayer.tile, batch - offset);
+          var image = _this3.columns(input, offset, count);
+          var gradient = _this3.columns(upstream, offset, count);
+          try {
+            var part = _this3.backwardTile(image, gradient);
+            try {
+              var nextW = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref6) {
+                var add = _ref6.add;
+                return add(accW, part.gradW);
+              });
+              accW.destroy();
+              accW = nextW;
+              var nextB = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref7) {
+                var add = _ref7.add;
+                return add(accB, part.gradB);
+              });
+              accB.destroy();
+              accB = nextB;
+              _this3.copyColumns(part.dImage, dInput, offset);
+            } finally {
+              part.gradW.destroy();
+              part.gradB.destroy();
+              part.dImage.destroy();
+            }
+          } finally {
+            image.destroy();
+            gradient.destroy();
+          }
+        };
+        for (var offset = 0; offset < batch; offset += ConvolutionLayer.tile) {
+          _loop();
+        }
+        this.gW.replace(_Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref4) {
+          var divide = _ref4.divide;
+          return divide(accW, numberOfExamples);
+        }));
+        this.gb.replace(_Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref5) {
+          var divide = _ref5.divide;
+          return divide(accB, numberOfExamples);
+        }));
+      } catch (error) {
+        accW.destroy();
+        accB.destroy();
+        dInput.destroy();
+        throw error;
+      } finally {
+        if (upstream !== sigma) {
+          upstream.destroy();
+        }
+      }
+      return dInput;
+    }
+  }, {
+    key: "activation",
+    value: function activation(value) {
+      return value;
+    }
+  }, {
+    key: "derivative",
+    value: function derivative(delta) {
+      return delta;
+    }
+  }, {
+    key: "penalty",
+    value: function penalty() {
+      var _this4 = this;
+      return _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref8) {
+        var pow = _ref8.pow,
+          sum = _ref8.sum,
+          clone = _ref8.clone;
+        var powered = pow(clone(_this4.W), 2);
+        var result = sum(powered);
+        powered.destroy();
+        return result;
+      });
+    }
+  }, {
+    key: "applyGradients",
+    value: function applyGradients(learningRate) {
+      var _this5 = this;
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers([learningRate, 2], function (_ref9) {
+        var _ref0 = _slicedToArray(_ref9, 2),
+          rate = _ref0[0],
+          count = _ref0[1];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_sgd", [rate, count, _this5.W, _this5.gW, _this5.b, _this5.gb]);
+      });
+    }
+  }, {
+    key: "build",
+    value: function build(weights) {
+      if (!weights || !weights.W || !weights.b) {
+        return;
+      }
+      this.W.destroy();
+      this.b.destroy();
+      this.W = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
+      this.b = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.b.rows, weights.b.cols).allocate().set(weights.b.data);
+    }
+  }, {
+    key: "spatial",
+    value: function spatial(length) {
+      return Math.floor((length + 2 * this.padding - this.kernel) / this.stride) + 1;
+    }
+  }, {
+    key: "outputSpatial",
+    value: function outputSpatial() {
+      return this.getOutputHeight() * this.getOutputWidth();
+    }
+  }, {
+    key: "patchSize",
+    value: function patchSize() {
+      return this.kernel * this.kernel * this.inputChannels;
+    }
+  }, {
+    key: "readFlat",
+    value: function readFlat(features) {
+      var side = Math.round(Math.sqrt(features));
+      if (side * side !== features || side < 1) {
+        throw new Error("ConvolutionLayer cannot infer an image from ".concat(features, " features. Use dimensions [width, height, channels]."));
+      }
+      this.inputWidth = side;
+      this.inputHeight = side;
+      this.inputChannels = 1;
+    }
+  }, {
+    key: "assertInput",
+    value: function assertInput(input) {
+      var expected = this.inputChannels * this.inputHeight * this.inputWidth;
+      if (input.rows() !== expected) {
+        throw new Error("ConvolutionLayer expected ".concat(expected, " features (").concat(this.inputWidth, "x").concat(this.inputHeight, "x").concat(this.inputChannels, ") and received ").concat(input.rows(), "."));
+      }
+    }
+  }, {
+    key: "columns",
+    value: function columns(matrix, offset, count) {
+      return _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref1) {
+        var block = _ref1.block;
+        return block(matrix, 0, offset, matrix.rows(), count);
+      });
+    }
+  }, {
+    key: "copyColumns",
+    value: function copyColumns(source, destination, offset) {
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers([offset], function (_ref10) {
+        var _ref11 = _slicedToArray(_ref10, 1),
+          column = _ref11[0];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_copy_columns", [source, destination, column]);
+      });
+    }
+  }, {
+    key: "withShape",
+    value: function withShape(values, fn) {
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers(values, fn);
+    }
+  }, {
+    key: "im2col",
+    value: function im2col(image, columns) {
+      this.withShape([this.inputHeight, this.inputWidth, this.inputChannels, this.kernel, this.stride, this.padding], function (_ref12) {
+        var _ref13 = _slicedToArray(_ref12, 6),
+          height = _ref13[0],
+          width = _ref13[1],
+          channels = _ref13[2],
+          kernel = _ref13[3],
+          stride = _ref13[4],
+          padding = _ref13[5];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_im2col", [image, height, width, channels, kernel, stride, padding, columns]);
+      });
+    }
+  }, {
+    key: "col2im",
+    value: function col2im(columns, image) {
+      this.withShape([this.inputHeight, this.inputWidth, this.inputChannels, this.kernel, this.stride, this.padding], function (_ref14) {
+        var _ref15 = _slicedToArray(_ref14, 6),
+          height = _ref15[0],
+          width = _ref15[1],
+          channels = _ref15[2],
+          kernel = _ref15[3],
+          stride = _ref15[4],
+          padding = _ref15[5];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_col2im", [columns, height, width, channels, kernel, stride, padding, image]);
+      });
+    }
+  }, {
+    key: "pack",
+    value: function pack(patches, packed, spatial) {
+      this.withShape([spatial], function (_ref16) {
+        var _ref17 = _slicedToArray(_ref16, 1),
+          count = _ref17[0];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_conv_pack", [patches, count, packed]);
+      });
+    }
+  }, {
+    key: "unpack",
+    value: function unpack(packed, patches, spatial) {
+      this.withShape([spatial], function (_ref18) {
+        var _ref19 = _slicedToArray(_ref18, 1),
+          count = _ref19[0];
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_conv_unpack", [packed, count, patches]);
+      });
+    }
+  }, {
+    key: "forwardTile",
+    value: function forwardTile(image) {
+      var _this6 = this;
+      var count = image.cols();
+      var spatial = this.outputSpatial();
+      var columns = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(this.patchSize(), count * spatial).allocate();
+      try {
+        this.im2col(image, columns);
+        var patches = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref20) {
+          var forwardPropagation = _ref20.forwardPropagation;
+          return forwardPropagation(columns, _this6.W, _this6.b);
+        });
+        try {
+          var packed = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(this.filters * spatial, count).allocate();
+          this.pack(patches, packed, spatial);
+          return packed;
+        } finally {
+          patches.destroy();
+        }
+      } finally {
+        columns.destroy();
+      }
+    }
+  }, {
+    key: "backwardTile",
+    value: function backwardTile(image, gradient) {
+      var _this7 = this;
+      var count = image.cols();
+      var spatial = this.outputSpatial();
+      var columns = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(this.patchSize(), count * spatial).allocate();
+      var patches = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(this.filters, count * spatial).allocate();
+      try {
+        this.im2col(image, columns);
+        this.unpack(gradient, patches, spatial);
+        var gradW = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref21) {
+          var dot = _ref21.dot,
+            transpose = _ref21.transpose;
+          var columnsT = transpose(columns);
+          var product = dot(patches, columnsT);
+          columnsT.destroy();
+          return product;
+        });
+        var gradB = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref22) {
+          var rowwiseSum = _ref22.rowwiseSum;
+          return rowwiseSum(patches);
+        });
+        var spread = _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref23) {
+          var dot = _ref23.dot,
+            transpose = _ref23.transpose;
+          var weightT = transpose(_this7.W);
+          var product = dot(weightT, patches);
+          weightT.destroy();
+          return product;
+        });
+        var dImage = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(image.rows(), count).allocate();
+        try {
+          this.col2im(spread, dImage);
+        } catch (error) {
+          dImage.destroy();
+          gradW.destroy();
+          gradB.destroy();
+          throw error;
+        } finally {
+          spread.destroy();
+        }
+        return {
+          gradW: gradW,
+          gradB: gradB,
+          dImage: dImage
+        };
+      } finally {
+        columns.destroy();
+        patches.destroy();
+      }
+    }
+  }]);
+}(_AbstractLayer__WEBPACK_IMPORTED_MODULE_2__.AbstractLayer);
+// The full MNIST matrix does not fit in one im2col buffer.
+_defineProperty(ConvolutionLayer, "tile", 128);
 
 
 /***/ },
@@ -6325,6 +7051,7 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */   AbstractLayer: () => (/* reexport safe */ _AbstractLayer__WEBPACK_IMPORTED_MODULE_0__.AbstractLayer),
 /* harmony export */   AttentionWeightedAverageLayer: () => (/* reexport safe */ _AttentionWeightedAverage__WEBPACK_IMPORTED_MODULE_10__.AttentionWeightedAverageLayer),
 /* harmony export */   ConcatenateLayer: () => (/* reexport safe */ _Concatenate__WEBPACK_IMPORTED_MODULE_9__.ConcatenateLayer),
+/* harmony export */   ConvolutionLayer: () => (/* reexport safe */ _Convolution__WEBPACK_IMPORTED_MODULE_18__.ConvolutionLayer),
 /* harmony export */   DenseLayer: () => (/* reexport safe */ _Dense__WEBPACK_IMPORTED_MODULE_11__.DenseLayer),
 /* harmony export */   EmbeddingLayer: () => (/* reexport safe */ _Embedding__WEBPACK_IMPORTED_MODULE_8__.EmbeddingLayer),
 /* harmony export */   GELULayer: () => (/* reexport safe */ _GELU__WEBPACK_IMPORTED_MODULE_14__.GELULayer),
@@ -6359,6 +7086,8 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _TokenLinear__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__(/*! ./TokenLinear */ "./src/typescript/Network/Layer/TokenLinear.ts");
 /* harmony import */ var _ResidualAdd__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__(/*! ./ResidualAdd */ "./src/typescript/Network/Layer/ResidualAdd.ts");
 /* harmony import */ var _LastToken__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__(/*! ./LastToken */ "./src/typescript/Network/Layer/LastToken.ts");
+/* harmony import */ var _Convolution__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__(/*! ./Convolution */ "./src/typescript/Network/Layer/Convolution.ts");
+
 
 
 
@@ -6944,6 +7673,11 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
         };
         if (typeof described.getHeads === "function") {
           entry.heads = described.getHeads();
+        }
+        if (typeof described.getKernelSize === "function") {
+          entry.kernel = described.getKernelSize();
+          entry.stride = described.getStride();
+          entry.padding = described.getPadding();
         }
         if (typeof described.returnsHiddenState === "function") {
           entry.returnHidden = described.returnsHiddenState();
@@ -7984,7 +8718,8 @@ var Layer = {
   TokenLinearLayer: _Network_Layer__WEBPACK_IMPORTED_MODULE_2__.TokenLinearLayer,
   ResidualAddLayer: _Network_Layer__WEBPACK_IMPORTED_MODULE_2__.ResidualAddLayer,
   LastTokenLayer: _Network_Layer__WEBPACK_IMPORTED_MODULE_2__.LastTokenLayer,
-  DenseLayer: _Network_Layer__WEBPACK_IMPORTED_MODULE_2__.DenseLayer
+  DenseLayer: _Network_Layer__WEBPACK_IMPORTED_MODULE_2__.DenseLayer,
+  ConvolutionLayer: _Network_Layer__WEBPACK_IMPORTED_MODULE_2__.ConvolutionLayer
 };
 var Optimizer = {
   OptimizerAdam: _Network_Trainer_Optimizer__WEBPACK_IMPORTED_MODULE_3__.OptimizerAdam,
@@ -8070,6 +8805,7 @@ var LayerType = /*#__PURE__*/function (LayerType) {
   LayerType["residual"] = "residual";
   LayerType["last"] = "last";
   LayerType["dense"] = "dense";
+  LayerType["convolution"] = "convolution";
   return LayerType;
 }({});
 

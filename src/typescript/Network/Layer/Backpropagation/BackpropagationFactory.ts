@@ -11,6 +11,7 @@ import { BackpropagationGELU } from "./BackpropagationGELU";
 import { BackpropagationTokenLinear } from "./BackpropagationTokenLinear";
 import { BackpropagationResidual } from "./BackpropagationResidual";
 import { BackpropagationLastToken } from "./BackpropagationLastToken";
+import { BackpropagationConvolution } from "./BackpropagationConvolution";
 import { AbstractBackPropagation } from "./AbstractBackpropagation";
 
 export class BackpropagationFactory {
@@ -37,6 +38,8 @@ export class BackpropagationFactory {
       return new BackpropagationResidual(layer, previousLayer);
     } else if (layer.getType() === LayerType.last) {
       return new BackpropagationLastToken(layer, previousLayer);
+    } else if (layer.getType() === LayerType.convolution) {
+      return new BackpropagationConvolution(layer, previousLayer);
     } else {
       return new Backpropagation1Dto1D(layer, previousLayer);
     }

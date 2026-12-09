@@ -18,6 +18,7 @@ import {
   ResidualAddLayer,
   LastTokenLayer,
   DenseLayer,
+  ConvolutionLayer,
 } from "./Network/Layer";
 import {
   OptimizerAdagrad,
@@ -64,6 +65,7 @@ const Layer = {
   ResidualAddLayer,
   LastTokenLayer,
   DenseLayer,
+  ConvolutionLayer,
 };
 const Optimizer = {
   OptimizerAdam,

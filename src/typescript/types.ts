@@ -15,6 +15,7 @@ import {
   TokenLinearLayer,
   ResidualAddLayer,
   LastTokenLayer,
+  ConvolutionLayer,
 } from "./Network/Layer";
 import { AbstractLayer1D } from "./Network/Layer/AbstractLayer1D";
 
@@ -38,6 +39,7 @@ export enum LayerType {
   residual = "residual",
   last = "last",
   dense = "dense",
+  convolution = "convolution",
 }
 
 export type Layers =
@@ -57,5 +59,6 @@ export type Layers =
   | ResidualAddLayer
   | LastTokenLayer
   | DenseLayer
+  | ConvolutionLayer
   | AbstractLayer1D;
 export type Layers1D = LogisticLayer | SoftmaxLayer | TanhLayer | ReluLayer | RNNLayer | LSTMLayer | DenseLayer | LastTokenLayer;

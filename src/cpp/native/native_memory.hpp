@@ -47,7 +47,10 @@ namespace Native {
         int getCols() { return this->_cols; };
         int getDepth() { return this->_depth; };
 
-        double * getPointer() { return this->_RAMPointer; };
+        double * getPointer() { return this->_isGPU ? this->_devicePointer : this->_RAMPointer; };
+        bool allocated() const { return this->_alloc; }
+        double getHostScalar() const { return this->_hostScalar; };
+        void reside(bool gpu);
 
         void copyFrom(Native::Memory * other);
 
@@ -61,7 +64,9 @@ namespace Native {
             bool _alloc = false;
             bool _isGPU = false;
             bool _isCPU = false;
-            double * _RAMPointer;
+            double * _RAMPointer = nullptr;
+            double * _devicePointer = nullptr;
+            double _hostScalar = 0;
             int _rows = 0;
             int _cols = 0;
             int _depth = 0;

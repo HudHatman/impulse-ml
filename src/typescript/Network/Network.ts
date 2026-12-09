@@ -466,6 +466,9 @@ class Network extends AbstractNetwork {
         returnsHiddenState?: () => boolean;
         getSourceIndices?: (layers: Layers[]) => number[];
         getHeads?: () => number;
+        getKernelSize?: () => number;
+        getStride?: () => number;
+        getPadding?: () => number;
         gamma?: CalcMatrix2D;
         beta?: CalcMatrix2D;
         Wq?: CalcMatrix2D;
@@ -483,6 +486,9 @@ class Network extends AbstractNetwork {
         returnHidden?: boolean;
         sources?: number[];
         heads?: number;
+        kernel?: number;
+        stride?: number;
+        padding?: number;
         weights: Record<string, { data: number[]; rows: number; cols: number } | null>;
       } = {
         type: layer.getType(),
@@ -520,6 +526,11 @@ class Network extends AbstractNetwork {
       };
       if (typeof described.getHeads === "function") {
         entry.heads = described.getHeads();
+      }
+      if (typeof described.getKernelSize === "function") {
+        entry.kernel = described.getKernelSize();
+        entry.stride = described.getStride();
+        entry.padding = described.getPadding();
       }
       if (typeof described.returnsHiddenState === "function") {
         entry.returnHidden = described.returnsHiddenState();

@@ -34,10 +34,16 @@ namespace Native {
         void setIsCPU(bool value);
         bool getIsGPU();
         bool getIsCPU();
+        // Empty string means the context is ready.
+        std::string activate();
 
     protected:
         int _deviceId;
         bool _isGPU = false;
         bool _isCPU = false;
+        std::string _name;
+        size_t _totalMemory = 0;
+        int _major = 0;
+        int _minor = 0;
   };
 }

@@ -1,4 +1,5 @@
 import { Dimension, Layers } from "../../types";
+import { Calc } from "../../Math/Calc";
 import { Network, Networks } from "../index";
 import { BackpropagationFactory } from "../Layer/Backpropagation/BackpropagationFactory";
 
@@ -28,6 +29,7 @@ abstract class AbstractNetworkBuilder {
 
     layer.configure();
     layer.setBackPropagation(BackpropagationFactory.create(this.lastLayer, layer));
+    Calc.reside(layer);
 
     this.network.addLayer(layer);
     this.lastLayer = layer;

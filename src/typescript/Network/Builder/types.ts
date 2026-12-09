@@ -6,4 +6,7 @@ export interface JSONLayerData {
   returnHidden?: boolean;
   sources?: number[];
   heads?: number;
+  kernel?: number;
+  stride?: number;
+  padding?: number;
 }

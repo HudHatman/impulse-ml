@@ -98,6 +98,7 @@ void Addon::Function::execute(const v8::FunctionCallbackInfo <v8::Value> &args) 
     mem2.rows = mem->getRows();
     mem2.cols = mem->getCols();
     mem2.depth = mem->getDepth();
+    mem2.hostScalar = mem->getHostScalar();
 
     inputs.push_back(mem2);
   }
@@ -111,10 +112,16 @@ void Addon::Function::execute(const v8::FunctionCallbackInfo <v8::Value> &args) 
     mem2.rows = mem->getRows();
     mem2.cols = mem->getCols();
     mem2.depth = mem->getDepth();
+    mem2.hostScalar = mem->getHostScalar();
 
     outputs.push_back(mem2);
   }
   Native::Function *fn = node::ObjectWrap::Unwrap<Native::Function>(instance);
+  if (fn->getFunction() == nullptr) {
+    isolate->ThrowException(v8::Exception::Error(
+        v8::String::NewFromUtf8(isolate, "Kernel is not loaded.").ToLocalChecked()));
+    return;
+  }
 
   if (async) {
       v8::Local<v8::Promise::Resolver> resolver = v8::Promise::Resolver::New(context).ToLocalChecked();

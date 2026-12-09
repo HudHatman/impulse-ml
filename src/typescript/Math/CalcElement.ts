@@ -1,4 +1,4 @@
-import { getDevice } from "./Computation";
+import { getDevice, getProcessor } from "./Computation";
 import { Calc } from "./Calc";
 
 export class CalcElement {
@@ -37,6 +37,15 @@ export class CalcElement {
   public resize(width = 1, height = 1, depth = 1) {
     this._dims = [width, height, depth];
     this.allocate();
+    return this;
+  }
+
+  // One move onto the processor selected by Calc.useGPU or Calc.useCPU.
+  public reside() {
+    this._device = getDevice();
+    if (this._allocated && this._memory && typeof this._memory.reside === "function") {
+      this._memory.reside(getProcessor() === "gpu");
+    }
     return this;
   }
 

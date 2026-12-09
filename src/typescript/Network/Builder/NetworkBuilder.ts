@@ -1,5 +1,6 @@
 import { AbstractNetworkBuilder } from "./AbstractNetworkBuilder";
 import { Dimension, Layers } from "../../types";
+import { Calc } from "../../Math/Calc";
 import { Network } from "../index";
 import * as fs from "fs";
 import {
@@ -20,6 +21,7 @@ import {
   SoftmaxLayer,
   TanhLayer,
   TokenLinearLayer,
+  ConvolutionLayer,
 } from "../Layer";
 import { JSONLayerData } from "./types";
 
@@ -30,6 +32,12 @@ class NetworkBuilder extends AbstractNetworkBuilder {
   }
 
   firstLayerTransition(layer: Layers): void {
+    if (this.dimensions.length === 3 && layer.is3D()) {
+      layer.setWidth(this.dimensions[0]);
+      layer.setHeight(this.dimensions[1]);
+      layer.setDepth(this.dimensions[2]);
+      return;
+    }
     layer.setWidth(this.dimensions[0]);
   }
 
@@ -81,6 +89,8 @@ class NetworkBuilder extends AbstractNetworkBuilder {
             layerClass = LastTokenLayer;
           } else if (layerData["type"] === "dense") {
             layerClass = DenseLayer;
+          } else if (layerData["type"] === "convolution") {
+            layerClass = ConvolutionLayer;
           }
 
           builder.createLayer(layerClass, (layer) => {
@@ -89,9 +99,21 @@ class NetworkBuilder extends AbstractNetworkBuilder {
               setSources?: (sources: Layers[]) => void;
               setSize?: (value: number) => void;
               setHeads?: (value: number) => void;
+              setKernelSize?: (value: number) => void;
+              setStride?: (value: number) => void;
+              setPadding?: (value: number) => void;
             };
             if (layerData.heads && tunable.setHeads) {
               tunable.setHeads(layerData.heads);
+            }
+            if (typeof layerData.kernel === "number" && tunable.setKernelSize) {
+              tunable.setKernelSize(layerData.kernel);
+            }
+            if (typeof layerData.stride === "number" && tunable.setStride) {
+              tunable.setStride(layerData.stride);
+            }
+            if (typeof layerData.padding === "number" && tunable.setPadding) {
+              tunable.setPadding(layerData.padding);
             }
             if (layerData.returnHidden && tunable.setReturnHidden) {
               tunable.setReturnHidden(true);
@@ -110,6 +132,7 @@ class NetworkBuilder extends AbstractNetworkBuilder {
 
         network.getLayers().forEach((layer, i) => {
           layer.build(json["layers"][i]["weights"])
+          Calc.reside(layer);
         });
 
         resolve(network);

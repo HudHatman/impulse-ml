@@ -59,8 +59,20 @@ void Addon::Device::NewGPUDevice(const v8::FunctionCallbackInfo <v8::Value> &arg
 
   v8::Local<v8::Object> instance = args.This();
 
-  Native::Device * device = new Native::Device(args[0].As<v8::Int32>()->Value());
+  int deviceId = 0;
+  if (args.Length() > 0 && args[0]->IsNumber()) {
+    deviceId = args[0]->Int32Value(context).FromMaybe(0);
+  }
+
+  Native::Device * device = new Native::Device(deviceId);
   device->setIsGPU(true);
+  std::string error = device->activate();
+  if (!error.empty()) {
+    delete device;
+    isolate->ThrowException(v8::Exception::Error(
+        v8::String::NewFromUtf8(isolate, error.c_str()).ToLocalChecked()));
+    return;
+  }
   device->wrap(instance);
 
   instance->Set(context, v8::String::NewFromUtf8(isolate, "deviceId").ToLocalChecked(), v8::Int32::New(isolate, device->getDeviceId())).FromJust();
@@ -91,7 +103,13 @@ void Addon::Device::loadModule(const v8::FunctionCallbackInfo<v8::Value>& args) 
   v8::String::Utf8Value utf8_value(isolate, args[0].As<v8::String>());
   const char* moduleName = *utf8_value;
   Native::Module * module = new Native::Module();
-  module->load(d->getDeviceId(), moduleName);
+  module->load(d->getDeviceId(), moduleName, d->getIsGPU());
+  if (module->getHandle() == nullptr) {
+    delete module;
+    isolate->ThrowException(v8::Exception::Error(
+        v8::String::NewFromUtf8(isolate, "Failed to load the compute module.").ToLocalChecked()));
+    return;
+  }
 
   v8::Local<v8::FunctionTemplate> tpl = v8::FunctionTemplate::New(isolate, Addon::Device::LoadModule);
   tpl->SetClassName(v8::String::NewFromUtf8(isolate, "NativeModule").ToLocalChecked());
@@ -117,6 +135,12 @@ void Addon::Device::alloc(const v8::FunctionCallbackInfo<v8::Value>& args) {
   size_t size = args[0].As<v8::Int32>()->Value();
 
   Native::Memory * mem = d->alloc(size);
+  if (!mem->allocated()) {
+    delete mem;
+    isolate->ThrowException(v8::Exception::Error(
+        v8::String::NewFromUtf8(isolate, "GPU allocation failed.").ToLocalChecked()));
+    return;
+  }
   v8::Local<v8::Object> memoryInstance = Addon::Memory::NewInstance(isolate, mem);
 
   args.GetReturnValue().Set(memoryInstance);

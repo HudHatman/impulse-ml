@@ -17,6 +17,7 @@ import { GELULayer } from "./GELU";
 import { TokenLinearLayer } from "./TokenLinear";
 import { ResidualAddLayer } from "./ResidualAdd";
 import { LastTokenLayer } from "./LastToken";
+import { ConvolutionLayer } from "./Convolution";
 
 export {
   AbstractLayer,
@@ -37,4 +38,5 @@ export {
   ResidualAddLayer,
   LastTokenLayer,
   DenseLayer,
+  ConvolutionLayer,
 };

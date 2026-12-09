@@ -6,11 +6,16 @@
 
 #define TILE_SIZE 16
 
-// Helper: read a scalar value from device memory
-__host__ static inline double readScalar(double *devPtr) {
-    double val;
-    cudaMemcpy(&val, devPtr, sizeof(double), cudaMemcpyDeviceToHost);
-    return val;
+__global__ void kernel_set_scalar(double *ptr, double value) {
+    if (ptr) {
+        *ptr = value;
+    }
+}
+
+__global__ void kernel_ce_finish(double *sum, double invCols) {
+    if (sum) {
+        *sum = -(*sum) * invCols;
+    }
 }
 
 // Custom atomicAdd for double (required for sm_50 compatibility)
@@ -37,11 +42,10 @@ __global__ void kernel_pow(double *m, double exponent, int n) {
 
 extern "C" void algebra_pow(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
-    double exponent = readScalar(inputs[1].memory);
+    double exponent = inputs[1].hostScalar;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_pow<<<gridSize, blockSize>>>(inputs[0].memory, exponent, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_log ---
@@ -57,7 +61,6 @@ extern "C" void algebra_log(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_log<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_minus_one ---
@@ -73,7 +76,6 @@ extern "C" void algebra_minus_one(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_minus_one<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_multiply ---
@@ -89,7 +91,6 @@ extern "C" void algebra_multiply(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_multiply<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, inputs[2].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_multiply_number ---
@@ -102,11 +103,10 @@ __global__ void kernel_multiply_number(double *m, double scalar, double *result,
 
 extern "C" void algebra_multiply_number(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
-    double scalar = readScalar(inputs[1].memory);
+    double scalar = inputs[1].hostScalar;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_multiply_number<<<gridSize, blockSize>>>(inputs[0].memory, scalar, inputs[2].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_subtract ---
@@ -122,7 +122,6 @@ extern "C" void algebra_subtract(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_subtract<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, inputs[2].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_divide_number ---
@@ -135,11 +134,10 @@ __global__ void kernel_divide_number(double *m, double divisor, int n) {
 
 extern "C" void algebra_divide_number(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
-    double divisor = readScalar(inputs[1].memory);
+    double divisor = inputs[1].hostScalar;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_divide_number<<<gridSize, blockSize>>>(inputs[0].memory, divisor, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_divide_matrix ---
@@ -155,7 +153,6 @@ extern "C" void algebra_divide_matrix(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_divide_matrix<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_add_matrix ---
@@ -171,24 +168,22 @@ extern "C" void algebra_add_matrix(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_add_matrix<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, inputs[2].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_add_number ---
-__global__ void kernel_add_number(double *m, double number, int n) {
+__global__ void kernel_add_number(const double *m, double number, double *result, int n) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx < n) {
-        m[idx] = m[idx] + number;
+        result[idx] = m[idx] + number;
     }
 }
 
 extern "C" void algebra_add_number(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
-    double number = readScalar(inputs[1].memory);
+    double number = inputs[1].hostScalar;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
-    kernel_add_number<<<gridSize, blockSize>>>(inputs[0].memory, number, n);
-    cudaDeviceSynchronize();
+    kernel_add_number<<<gridSize, blockSize>>>(inputs[0].memory, number, inputs[2].memory, n);
 }
 
 // --- algebra_sqrt ---
@@ -204,7 +199,6 @@ extern "C" void algebra_sqrt(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_sqrt<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_logistic_forward_propagation ---
@@ -220,7 +214,6 @@ extern "C" void algebra_logistic_forward_propagation(MEMORY *inputs, MEMORY *out
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_logistic_forward<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_logistic_backward_propagation ---
@@ -237,7 +230,6 @@ extern "C" void algebra_logistic_backward_propagation(MEMORY *inputs, MEMORY *ou
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_logistic_backward<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_tanh ---
@@ -253,7 +245,6 @@ extern "C" void algebra_tanh(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_tanh<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_tanh_derivative ---
@@ -270,7 +261,6 @@ extern "C" void algebra_tanh_derivative(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_tanh_derivative<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_reluBackpropagation ---
@@ -286,7 +276,6 @@ extern "C" void algebra_reluBackpropagation(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_relu_backprop<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_leaky_relu ---
@@ -299,11 +288,10 @@ __global__ void kernel_leaky_relu(double *m, double alpha, int n) {
 
 extern "C" void algebra_leaky_relu(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
-    double alpha = readScalar(inputs[1].memory);
+    double alpha = inputs[1].hostScalar;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_leaky_relu<<<gridSize, blockSize>>>(inputs[0].memory, alpha, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_leaky_reluBackpropagation ---
@@ -316,11 +304,10 @@ __global__ void kernel_leaky_relu_backprop(double *m, double alpha, int n) {
 
 extern "C" void algebra_leaky_reluBackpropagation(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
-    double alpha = readScalar(inputs[1].memory);
+    double alpha = inputs[1].hostScalar;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_leaky_relu_backprop<<<gridSize, blockSize>>>(inputs[0].memory, alpha, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_conjugate ---
@@ -336,7 +323,6 @@ extern "C" void algebra_conjugate(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_conjugate<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_log_minus_one ---
@@ -352,7 +338,6 @@ extern "C" void algebra_log_minus_one(MEMORY *inputs, MEMORY *outputs) {
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_log_minus_one<<<gridSize, blockSize>>>(inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_fraction ---
@@ -365,11 +350,10 @@ __global__ void kernel_fraction(double *m, double num, double *result, int n) {
 
 extern "C" void algebra_fraction(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
-    double num = readScalar(inputs[1].memory);
+    double num = inputs[1].hostScalar;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_fraction<<<gridSize, blockSize>>>(inputs[0].memory, num, inputs[2].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // ========== SECTION 2: Reduction kernels (Task 8) ==========
@@ -422,12 +406,9 @@ extern "C" void algebra_sum(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
-    // Initialize result to 0
-    double zero = 0.0;
-    cudaMemcpy(inputs[1].memory, &zero, sizeof(double), cudaMemcpyHostToDevice);
+    kernel_set_scalar<<<1, 1>>>(inputs[1].memory, 0.0);
     kernel_sum<<<gridSize, blockSize, blockSize * sizeof(double)>>>(
         inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_rowwise_sum ---
@@ -462,7 +443,6 @@ extern "C" void algebra_rowwise_sum(MEMORY *inputs, MEMORY *outputs) {
     // One block per row
     kernel_rowwise_sum<<<rows, blockSize, blockSize * sizeof(double)>>>(
         inputs[0].memory, inputs[1].memory, rows, cols);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_min ---
@@ -490,12 +470,9 @@ extern "C" void algebra_min(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
-    // Initialize result to DBL_MAX
-    double init_val = DBL_MAX;
-    cudaMemcpy(inputs[1].memory, &init_val, sizeof(double), cudaMemcpyHostToDevice);
+    kernel_set_scalar<<<1, 1>>>(inputs[1].memory, DBL_MAX);
     kernel_min<<<gridSize, blockSize, blockSize * sizeof(double)>>>(
         inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_max ---
@@ -523,12 +500,9 @@ extern "C" void algebra_max(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
-    // Initialize result to -DBL_MAX
-    double init_val = -DBL_MAX;
-    cudaMemcpy(inputs[1].memory, &init_val, sizeof(double), cudaMemcpyHostToDevice);
+    kernel_set_scalar<<<1, 1>>>(inputs[1].memory, -DBL_MAX);
     kernel_max<<<gridSize, blockSize, blockSize * sizeof(double)>>>(
         inputs[0].memory, inputs[1].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_max_coeff ---
@@ -586,15 +560,11 @@ extern "C" void algebra_max_coeff(MEMORY *inputs, MEMORY *outputs) {
     // Allocate temp device memory for intermediate max value
     double *d_max_val;
     cudaMalloc(&d_max_val, sizeof(double));
-    double init_val = -DBL_MAX;
-    cudaMemcpy(d_max_val, &init_val, sizeof(double), cudaMemcpyHostToDevice);
-
-    double zero = 0.0;
-    cudaMemcpy(inputs[1].memory, &zero, sizeof(double), cudaMemcpyHostToDevice);
+    kernel_set_scalar<<<1, 1>>>(d_max_val, -DBL_MAX);
+    kernel_set_scalar<<<1, 1>>>(inputs[1].memory, 0.0);
 
     kernel_max_coeff<<<gridSize, blockSize, 2 * blockSize * sizeof(double)>>>(
         inputs[0].memory, d_max_val, inputs[1].memory, n);
-    cudaDeviceSynchronize();
     cudaFree(d_max_val);
 }
 
@@ -651,7 +621,6 @@ extern "C" void algebra_dot(MEMORY *inputs, MEMORY *outputs) {
 
     kernel_dot<<<gridDim, blockDim>>>(inputs[0].memory, inputs[1].memory,
                                        inputs[2].memory, M, K, N);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_forward_propagation ---
@@ -704,7 +673,6 @@ extern "C" void algebra_forward_propagation(MEMORY *inputs, MEMORY *outputs) {
     kernel_forward_propagation<<<gridDim, blockDim>>>(
         inputs[0].memory, inputs[1].memory, inputs[2].memory,
         inputs[3].memory, M, K, N);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_backward_propagation ---
@@ -828,8 +796,8 @@ extern "C" void algebra_backward_propagation(MEMORY *inputs, MEMORY *outputs) {
     int A_rows = inputs[2].rows;
     int A_cols = inputs[2].cols;
 
-    double regularization = readScalar(inputs[3].memory);
-    double num_examples = readScalar(inputs[4].memory);
+    double regularization = inputs[3].hostScalar;
+    double num_examples = inputs[4].hostScalar;
     double inv_m = 1.0 / num_examples;
 
     // Step 1: gW = (1/m) * dZ * A_prev^T + (reg/m) * W
@@ -850,7 +818,6 @@ extern "C" void algebra_backward_propagation(MEMORY *inputs, MEMORY *outputs) {
         kernel_dot_ABt<<<gridDim2, blockDim2>>>(
             inputs[0].memory, inputs[2].memory, inputs[5].memory,
             dZ_rows, dZ_cols, A_rows, inv_m, 0.0);
-        cudaDeviceSynchronize();
 
         // Add regularization: gW += (reg/m) * W
         int gW_n = W_rows * W_cols;
@@ -858,7 +825,6 @@ extern "C" void algebra_backward_propagation(MEMORY *inputs, MEMORY *outputs) {
         int gs = (gW_n + bs - 1) / bs;
         double reg_scale = regularization * inv_m;
         kernel_add_scaled<<<gs, bs>>>(inputs[5].memory, inputs[1].memory, reg_scale, gW_n);
-        cudaDeviceSynchronize();
     }
 
     // Step 2: gb = (1/m) * rowwise_sum(dZ)
@@ -868,14 +834,12 @@ extern "C" void algebra_backward_propagation(MEMORY *inputs, MEMORY *outputs) {
         int blockSize = 256;
         kernel_rowwise_sum<<<gb_rows, blockSize, blockSize * sizeof(double)>>>(
             inputs[0].memory, inputs[6].memory, dZ_rows, dZ_cols);
-        cudaDeviceSynchronize();
 
         // Scale gb by inv_m
         int gb_n = gb_rows;
         int bs = 256;
         int gs = (gb_n + bs - 1) / bs;
         kernel_scale<<<gs, bs>>>(inputs[6].memory, inv_m, gb_n);
-        cudaDeviceSynchronize();
     }
 
     // Step 3: dA_prev = W^T * dZ
@@ -893,7 +857,6 @@ extern "C" void algebra_backward_propagation(MEMORY *inputs, MEMORY *outputs) {
         kernel_dot_AtB<<<gridDim2, blockDim2>>>(
             inputs[1].memory, inputs[0].memory, inputs[7].memory,
             W_rows, W_cols, dZ_cols);
-        cudaDeviceSynchronize();
     }
 }
 
@@ -917,8 +880,8 @@ __global__ void kernel_replicate_matrix(double *src, double *dst,
 extern "C" void algebra_replicate_matrix(MEMORY *inputs, MEMORY *outputs) {
     int src_rows = inputs[0].rows;
     int src_cols = inputs[0].cols;
-    int num_rows_reps = (int)readScalar(inputs[1].memory);
-    int num_cols_reps = (int)readScalar(inputs[2].memory);
+    int num_rows_reps = (int)inputs[1].hostScalar;
+    int num_cols_reps = (int)inputs[2].hostScalar;
     int dst_rows = src_rows * num_rows_reps;
     int dst_cols = src_cols * num_cols_reps;
     int total = dst_rows * dst_cols;
@@ -927,7 +890,6 @@ extern "C" void algebra_replicate_matrix(MEMORY *inputs, MEMORY *outputs) {
     kernel_replicate_matrix<<<gridSize, blockSize>>>(
         inputs[0].memory, inputs[3].memory,
         src_rows, src_cols, dst_rows, dst_cols);
-    cudaDeviceSynchronize();
 }
 
 // ========== SECTION 4: Softmax, cross-entropy, optimizers (Task 10) ==========
@@ -1008,38 +970,34 @@ __global__ void kernel_softmax_divide(double *data, double *col_sum, int rows, i
     }
 }
 
+static double *softmaxScratch = nullptr;
+static size_t softmaxScratchCols = 0;
+
 extern "C" void algebra_softmax(MEMORY *inputs, MEMORY *outputs) {
     int rows = inputs[0].rows;
     int cols = inputs[0].cols;
     int total = rows * cols;
+    if (cols <= 0 || total <= 0) {
+        return;
+    }
     int blockSize = 256;
+    if ((size_t)cols > softmaxScratchCols) {
+        if (softmaxScratch != nullptr) {
+            cudaFree(softmaxScratch);
+        }
+        cudaMalloc(&softmaxScratch, (size_t)cols * 2 * sizeof(double));
+        softmaxScratchCols = (size_t)cols;
+    }
+    double *col_max = softmaxScratch;
+    double *col_sum = softmaxScratch + cols;
 
-    // Allocate temp arrays for col_max and col_sum
-    double *col_max, *col_sum;
-    cudaMalloc(&col_max, cols * sizeof(double));
-    cudaMalloc(&col_sum, cols * sizeof(double));
-
-    // Pass 1: find max per column (one block per column)
     kernel_softmax_find_max<<<cols, blockSize, blockSize * sizeof(double)>>>(
         inputs[0].memory, col_max, rows, cols);
-    cudaDeviceSynchronize();
-
-    // Pass 2: subtract max and exp
     int gridSize = (total + blockSize - 1) / blockSize;
     kernel_softmax_exp<<<gridSize, blockSize>>>(inputs[0].memory, col_max, rows, cols);
-    cudaDeviceSynchronize();
-
-    // Pass 3: compute column sums
     kernel_softmax_sum<<<cols, blockSize, blockSize * sizeof(double)>>>(
         inputs[0].memory, col_sum, rows, cols);
-    cudaDeviceSynchronize();
-
-    // Pass 4: divide by column sum
     kernel_softmax_divide<<<gridSize, blockSize>>>(inputs[0].memory, col_sum, rows, cols);
-    cudaDeviceSynchronize();
-
-    cudaFree(col_max);
-    cudaFree(col_sum);
 }
 
 // --- algebra_cross_entropy_loss ---
@@ -1072,23 +1030,14 @@ __global__ void kernel_cross_entropy_loss(double *Y, double *A, double epsilon,
 extern "C" void algebra_cross_entropy_loss(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
     int cols = inputs[0].cols;
-    double epsilon = readScalar(inputs[2].memory);
+    double epsilon = inputs[2].hostScalar;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
 
-    // Initialize output to 0
-    double zero = 0.0;
-    cudaMemcpy(outputs[0].memory, &zero, sizeof(double), cudaMemcpyHostToDevice);
-
+    kernel_set_scalar<<<1, 1>>>(outputs[0].memory, 0.0);
     kernel_cross_entropy_loss<<<gridSize, blockSize, blockSize * sizeof(double)>>>(
         inputs[0].memory, inputs[1].memory, epsilon, outputs[0].memory, n);
-    cudaDeviceSynchronize();
-
-    // Compute -sum / m on device: read back, compute, write back
-    double sum_val;
-    cudaMemcpy(&sum_val, outputs[0].memory, sizeof(double), cudaMemcpyDeviceToHost);
-    double result = -sum_val / (double)cols;
-    cudaMemcpy(outputs[0].memory, &result, sizeof(double), cudaMemcpyHostToDevice);
+    kernel_ce_finish<<<1, 1>>>(outputs[0].memory, 1.0 / (double)cols);
 }
 
 // --- algebra_cross_entropy_derivative ---
@@ -1106,12 +1055,11 @@ __global__ void kernel_cross_entropy_derivative(double *Y, double *A, double eps
 
 extern "C" void algebra_cross_entropy_derivative(MEMORY *inputs, MEMORY *outputs) {
     int n = inputs[0].rows * inputs[0].cols;
-    double epsilon = readScalar(inputs[2].memory);
+    double epsilon = inputs[2].hostScalar;
     int blockSize = 256;
     int gridSize = (n + blockSize - 1) / blockSize;
     kernel_cross_entropy_derivative<<<gridSize, blockSize>>>(
         inputs[0].memory, inputs[1].memory, epsilon, outputs[0].memory, n);
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_adam_optimize ---
@@ -1151,11 +1099,11 @@ extern "C" void algebra_adam_optimize(MEMORY *inputs, MEMORY *outputs) {
     int W_n = inputs[0].rows * inputs[0].cols;
     int b_n = inputs[1].rows * inputs[1].cols;
 
-    double learningRate = readScalar(inputs[8].memory);
-    double beta1 = readScalar(inputs[9].memory);
-    double beta2 = readScalar(inputs[10].memory);
-    double epsilon = readScalar(inputs[11].memory);
-    double t = readScalar(inputs[12].memory);
+    double learningRate = inputs[8].hostScalar;
+    double beta1 = inputs[9].hostScalar;
+    double beta2 = inputs[10].hostScalar;
+    double epsilon = inputs[11].hostScalar;
+    double t = inputs[12].hostScalar;
 
     double beta1_pow_t = pow(beta1, t);
     double beta2_pow_t = pow(beta2, t);
@@ -1178,7 +1126,6 @@ extern "C" void algebra_adam_optimize(MEMORY *inputs, MEMORY *outputs) {
     kernel_adam_update_s<<<gridb, blockSize>>>(
         inputs[7].memory, inputs[3].memory, outputs[5].memory, beta2, b_n);
 
-    cudaDeviceSynchronize();
 
     // Update W, b using corrected v and s
     kernel_adam_update_params<<<gridW, blockSize>>>(
@@ -1188,7 +1135,6 @@ extern "C" void algebra_adam_optimize(MEMORY *inputs, MEMORY *outputs) {
         inputs[1].memory, outputs[3].memory, outputs[5].memory, outputs[1].memory,
         learningRate, inv_beta1_corr, inv_beta2_corr, epsilon, b_n);
 
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_adagrad_optimize ---
@@ -1214,8 +1160,8 @@ extern "C" void algebra_adagrad_optimize(MEMORY *inputs, MEMORY *outputs) {
     int W_n = inputs[0].rows * inputs[0].cols;
     int b_n = inputs[1].rows * inputs[1].cols;
 
-    double learningRate = readScalar(inputs[6].memory);
-    double epsilon = readScalar(inputs[7].memory);
+    double learningRate = inputs[6].hostScalar;
+    double epsilon = inputs[7].hostScalar;
 
     int blockSize = 256;
     int gridW = (W_n + blockSize - 1) / blockSize;
@@ -1227,7 +1173,6 @@ extern "C" void algebra_adagrad_optimize(MEMORY *inputs, MEMORY *outputs) {
     kernel_adagrad_update_accum<<<gridb, blockSize>>>(
         inputs[5].memory, inputs[3].memory, outputs[3].memory, b_n);
 
-    cudaDeviceSynchronize();
 
     // Update weights and biases
     kernel_adagrad_update_params<<<gridW, blockSize>>>(
@@ -1237,7 +1182,6 @@ extern "C" void algebra_adagrad_optimize(MEMORY *inputs, MEMORY *outputs) {
         inputs[1].memory, inputs[3].memory, outputs[3].memory,
         outputs[1].memory, learningRate, epsilon, b_n);
 
-    cudaDeviceSynchronize();
 }
 
 // --- algebra_min_max (column-wise min-max normalization) ---
@@ -1309,14 +1253,261 @@ extern "C" void algebra_min_max(MEMORY *inputs, MEMORY *outputs) {
     // Pass 1: find min/max per column
     kernel_minmax_find_minmax<<<cols, blockSize, 2 * blockSize * sizeof(double)>>>(
         inputs[0].memory, col_min, col_max, rows, cols);
-    cudaDeviceSynchronize();
 
     // Pass 2: normalize
     int gridSize = (total + blockSize - 1) / blockSize;
     kernel_minmax_normalize<<<gridSize, blockSize>>>(
         inputs[0].memory, inputs[1].memory, col_min, col_max, rows, cols);
-    cudaDeviceSynchronize();
 
     cudaFree(col_min);
     cudaFree(col_max);
+}
+
+static int convSpatial(int length, int kernel, int stride, int pad) {
+    if (stride < 1) {
+        return 0;
+    }
+    return (length + 2 * pad - kernel) / stride + 1;
+}
+
+static bool convArgs(int height, int width, int channels, int kernel, int stride, int outH, int outW) {
+    return height > 0 && width > 0 && channels > 0 && kernel > 0 && stride > 0 && outH > 0 && outW > 0;
+}
+
+static void convCheck(const char * name) {
+    cudaError_t err = cudaGetLastError();
+    if (err != cudaSuccess) {
+        printf("%s: %s\n", name, cudaGetErrorString(err));
+    }
+}
+
+__global__ void kernel_im2col(
+    const double * image,
+    double * columns,
+    int height,
+    int width,
+    int channels,
+    int kernel,
+    int stride,
+    int pad,
+    int outH,
+    int outW,
+    int batch
+) {
+    int spatial = outH * outW;
+    int patch = kernel * kernel * channels;
+    int imageSize = channels * height * width;
+    int total = batch * spatial * patch;
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx >= total) {
+        return;
+    }
+
+    int row = idx % patch;
+    int colIndex = idx / patch;
+    int n = colIndex / spatial;
+    int s = colIndex % spatial;
+    int oh = s / outW;
+    int ow = s % outW;
+    int kw = row % kernel;
+    int tmp = row / kernel;
+    int kh = tmp % kernel;
+    int c = tmp / kernel;
+    int ih = oh * stride + kh - pad;
+    int iw = ow * stride + kw - pad;
+    double value = 0.0;
+    if (ih >= 0 && ih < height && iw >= 0 && iw < width) {
+        value = image[n * imageSize + (c * height + ih) * width + iw];
+    }
+    columns[idx] = value;
+}
+
+__global__ void kernel_col2im(
+    const double * columns,
+    double * image,
+    int height,
+    int width,
+    int channels,
+    int kernel,
+    int stride,
+    int pad,
+    int outH,
+    int outW,
+    int batch
+) {
+    int spatial = outH * outW;
+    int patch = kernel * kernel * channels;
+    int imageSize = channels * height * width;
+    int total = batch * spatial * patch;
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx >= total) {
+        return;
+    }
+
+    int row = idx % patch;
+    int colIndex = idx / patch;
+    int n = colIndex / spatial;
+    int s = colIndex % spatial;
+    int oh = s / outW;
+    int ow = s % outW;
+    int kw = row % kernel;
+    int tmp = row / kernel;
+    int kh = tmp % kernel;
+    int c = tmp / kernel;
+    int ih = oh * stride + kh - pad;
+    int iw = ow * stride + kw - pad;
+    if (ih < 0 || ih >= height || iw < 0 || iw >= width) {
+        return;
+    }
+    int dest = n * imageSize + (c * height + ih) * width + iw;
+    atomicAddDouble(image + dest, columns[idx]);
+}
+
+__global__ void kernel_conv_pack(const double * patches, double * packed, int filters, int spatial, int batch) {
+    int span = filters * spatial;
+    int total = batch * span;
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx >= total) {
+        return;
+    }
+    int n = idx / span;
+    int local = idx % span;
+    int s = local % spatial;
+    int f = local / spatial;
+    packed[idx] = patches[(n * spatial + s) * filters + f];
+}
+
+__global__ void kernel_conv_unpack(const double * packed, double * patches, int filters, int spatial, int batch) {
+    int span = filters * spatial;
+    int total = batch * span;
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx >= total) {
+        return;
+    }
+    int n = idx / span;
+    int local = idx % span;
+    int s = local % spatial;
+    int f = local / spatial;
+    patches[(n * spatial + s) * filters + f] = packed[idx];
+}
+
+extern "C" void algebra_im2col(MEMORY * inputs, MEMORY * outputs) {
+    (void)outputs;
+    int height = (int)inputs[1].hostScalar;
+    int width = (int)inputs[2].hostScalar;
+    int channels = (int)inputs[3].hostScalar;
+    int kernel = (int)inputs[4].hostScalar;
+    int stride = (int)inputs[5].hostScalar;
+    int pad = (int)inputs[6].hostScalar;
+    int outH = convSpatial(height, kernel, stride, pad);
+    int outW = convSpatial(width, kernel, stride, pad);
+    int batch = inputs[0].cols;
+    int imageSize = channels * height * width;
+    int spatial = outH * outW;
+    int patch = kernel * kernel * channels;
+    int total = batch * spatial * patch;
+
+    if (!convArgs(height, width, channels, kernel, stride, outH, outW) ||
+        inputs[0].rows != imageSize || inputs[7].rows != patch || inputs[7].cols != batch * spatial) {
+        printf("algebra_im2col: dimension error\n");
+        return;
+    }
+
+    int blockSize = 256;
+    int gridSize = (total + blockSize - 1) / blockSize;
+    kernel_im2col<<<gridSize, blockSize>>>(
+        inputs[0].memory, inputs[7].memory, height, width, channels, kernel, stride, pad, outH, outW, batch);
+    convCheck("algebra_im2col");
+}
+
+extern "C" void algebra_col2im(MEMORY * inputs, MEMORY * outputs) {
+    (void)outputs;
+    int height = (int)inputs[1].hostScalar;
+    int width = (int)inputs[2].hostScalar;
+    int channels = (int)inputs[3].hostScalar;
+    int kernel = (int)inputs[4].hostScalar;
+    int stride = (int)inputs[5].hostScalar;
+    int pad = (int)inputs[6].hostScalar;
+    int outH = convSpatial(height, kernel, stride, pad);
+    int outW = convSpatial(width, kernel, stride, pad);
+    int batch = inputs[7].cols;
+    int imageSize = channels * height * width;
+    int spatial = outH * outW;
+    int patch = kernel * kernel * channels;
+    int total = batch * spatial * patch;
+
+    if (!convArgs(height, width, channels, kernel, stride, outH, outW) ||
+        inputs[7].rows != imageSize || inputs[0].rows != patch || inputs[0].cols != batch * spatial) {
+        printf("algebra_col2im: dimension error\n");
+        return;
+    }
+
+    cudaError_t cleared = cudaMemsetAsync(
+        inputs[7].memory, 0, (size_t)batch * (size_t)imageSize * sizeof(double), 0);
+    if (cleared != cudaSuccess) {
+        printf("algebra_col2im: %s\n", cudaGetErrorString(cleared));
+        return;
+    }
+
+    int blockSize = 256;
+    int gridSize = (total + blockSize - 1) / blockSize;
+    kernel_col2im<<<gridSize, blockSize>>>(
+        inputs[0].memory, inputs[7].memory, height, width, channels, kernel, stride, pad, outH, outW, batch);
+    convCheck("algebra_col2im");
+}
+
+extern "C" void algebra_conv_pack(MEMORY * inputs, MEMORY * outputs) {
+    (void)outputs;
+    int filters = inputs[0].rows;
+    int spatial = (int)inputs[1].hostScalar;
+    int covered = inputs[0].cols;
+    int batch = spatial > 0 ? covered / spatial : 0;
+    if (spatial < 1 || filters < 1 || batch < 1 || batch * spatial != covered ||
+        inputs[2].rows != filters * spatial || inputs[2].cols != batch) {
+        printf("algebra_conv_pack: dimension error\n");
+        return;
+    }
+
+    int total = batch * filters * spatial;
+    int blockSize = 256;
+    int gridSize = (total + blockSize - 1) / blockSize;
+    kernel_conv_pack<<<gridSize, blockSize>>>(inputs[0].memory, inputs[2].memory, filters, spatial, batch);
+    convCheck("algebra_conv_pack");
+}
+
+extern "C" void algebra_conv_unpack(MEMORY * inputs, MEMORY * outputs) {
+    (void)outputs;
+    int spatial = (int)inputs[1].hostScalar;
+    int batch = inputs[0].cols;
+    int span = inputs[0].rows;
+    int filters = inputs[2].rows;
+    if (spatial < 1 || filters < 1 || batch < 1 || span != filters * spatial ||
+        inputs[2].cols != batch * spatial) {
+        printf("algebra_conv_unpack: dimension error\n");
+        return;
+    }
+
+    int total = batch * filters * spatial;
+    int blockSize = 256;
+    int gridSize = (total + blockSize - 1) / blockSize;
+    kernel_conv_unpack<<<gridSize, blockSize>>>(inputs[0].memory, inputs[2].memory, filters, spatial, batch);
+    convCheck("algebra_conv_unpack");
+}
+
+extern "C" void algebra_copy_columns(MEMORY * inputs, MEMORY * outputs) {
+    (void)outputs;
+    int rows = inputs[0].rows;
+    int cols = inputs[0].cols;
+    int offset = (int)inputs[2].hostScalar;
+    if (rows != inputs[1].rows || offset < 0 || offset + cols > inputs[1].cols) {
+        printf("algebra_copy_columns: dimension error\n");
+        return;
+    }
+    cudaMemcpyAsync(
+        inputs[1].memory + (size_t)offset * (size_t)rows,
+        inputs[0].memory,
+        (size_t)rows * (size_t)cols * sizeof(double),
+        cudaMemcpyDeviceToDevice,
+        0);
+    convCheck("algebra_copy_columns");
 }

@@ -1,5 +1,6 @@
+import { load } from "../main";
 import { CalcElement, CalcScalar } from "./CalcElement";
-import { getDevice } from "./Computation";
+import { getDevice, getProcessor, setDevice, setProcessor } from "./Computation";
 import { CalcMatrix2D } from "./CalcMatrix2D";
 
 type KernelRunner = (
@@ -12,7 +13,7 @@ const kernelRunners = new Map<string, KernelRunner>();
 // loadModule dlopens the algebra library and builds V8 function templates.
 // The native function pointer stays valid, so each kernel is bound once.
 function kernelRunner(module: string, kernel: string, async = false): KernelRunner {
-  const key = `${module}:${kernel}:${async ? 1 : 0}`;
+  const key = `${getProcessor()}:${module}:${kernel}:${async ? 1 : 0}`;
   const cached = kernelRunners.get(key);
   if (cached) {
     return cached;
@@ -38,6 +39,52 @@ export class Calc {
 
   public static get() {
     return new Calc();
+  }
+
+  // The active processor. Matrices allocated after the switch are born there.
+  public static processor(): "cpu" | "gpu" {
+    return getProcessor();
+  }
+
+  public static useCPU(): void {
+    const native = load();
+    setDevice(new native.Device.CPU());
+    setProcessor("cpu");
+    kernelRunners.clear();
+  }
+
+  public static useGPU(deviceId = 0): void {
+    const native = load();
+    setDevice(new native.Device.GPU(deviceId));
+    setProcessor("gpu");
+    kernelRunners.clear();
+  }
+
+  // Move every matrix and scalar reachable from target onto the active processor.
+  // Already-resident buffers stay where they are.
+  public static reside(target: unknown, seen?: Set<object>): void {
+    if (target === null || typeof target !== "object") {
+      return;
+    }
+    const seenSet = seen ?? new Set<object>();
+    if (seenSet.has(target)) {
+      return;
+    }
+    seenSet.add(target);
+    const record = target as {
+      getMemory?: () => unknown;
+      reside?: () => void;
+    } & Record<string, unknown>;
+    if (typeof record.getMemory === "function" && typeof record.reside === "function") {
+      record.reside();
+    }
+    if (Array.isArray(target)) {
+      target.forEach((item) => Calc.reside(item, seenSet));
+      return;
+    }
+    Object.keys(record).forEach((key) => {
+      Calc.reside(record[key], seenSet);
+    });
   }
 
   public setResult(result: Array<CalcElement>) {
@@ -187,11 +234,7 @@ export class Calc {
       },
       leakyReluBackPropagation: (m: CalcMatrix2D, alpha: number) => {
         const scale = new CalcScalar().allocate().set([alpha]);
-        new Calc().exec(
-          "algebra",
-          "algebra_leaky_reluBackpropagation",
-          false,
-        )([m, scale]);
+        new Calc().exec("algebra", "algebra_leaky_reluBackpropagation", false)([m, scale]);
         scale.destroy();
 
         return m;
@@ -263,6 +306,11 @@ export class Calc {
       },
       softmax: (m: CalcMatrix2D) => {
         new Calc().exec("algebra", "algebra_softmax", false)([m]);
+        return m;
+      },
+      minMax: (m: CalcMatrix2D) => {
+        const result = new CalcMatrix2D(m.rows(), m.cols()).allocate();
+        new Calc().exec("algebra", "algebra_min_max", false)([m, result]);
         return m;
       },
       row(m: CalcMatrix2D, index: number): CalcMatrix2D {

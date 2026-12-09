@@ -39,9 +39,9 @@ DatasetBuilder.fromSource(DatasetBuilderSourceCSV.fromLocalFile(path.resolve(__d
       inputDataset = new MinMaxScalingDatasetModifier().apply(inputDataset);
 
       const trainer = new BatchTrainer(network, new OptimizerAdam(), new CrossEntropyCost());
-      trainer.setIterations(100);
+      trainer.setIterations(100000);
       trainer.setBatchSize(16);
-      trainer.setLearningRate(0.005);
+      trainer.setLearningRate(0.001);
       trainer.setRegularization(0.001);
       trainer.setVerboseStep(10);
 

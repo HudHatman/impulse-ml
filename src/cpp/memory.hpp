@@ -33,6 +33,7 @@ namespace Addon {
       static void setDepth(const v8::FunctionCallbackInfo <v8::Value> &args);
       static void clone(const v8::FunctionCallbackInfo <v8::Value> &args);
       static void copyFrom(const v8::FunctionCallbackInfo <v8::Value> &args);
+      static void reside(const v8::FunctionCallbackInfo <v8::Value> &args);
   };
 
 }

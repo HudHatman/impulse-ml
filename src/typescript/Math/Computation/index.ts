@@ -1,3 +1,3 @@
-import { getDevice, setDevice } from "./utils";
+import { getDevice, getProcessor, setDevice, setProcessor } from "./utils";
 
-export { setDevice, getDevice };
+export { setDevice, getDevice, getProcessor, setProcessor };

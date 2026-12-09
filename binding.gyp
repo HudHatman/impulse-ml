@@ -16,15 +16,15 @@
       'conditions': [
         [ 'OS=="linux"',
           {
-             'libraries': ['-fopenmp', '-lpthread', "-lgomp"],
-             'include_dirs': ['/usr/local/include', "/usr/include/node", "<!@(node -p \"require('node-addon-api').include\")"],
-              'library_dirs': ['/usr/local/lib'],
+             'libraries': ['-fopenmp', '-lpthread', "-lgomp", "-lcudart"],
+             'include_dirs': ['/usr/local/include', "/usr/include/node", "/usr/local/cuda/include", "<!@(node -p \"require('node-addon-api').include\")"],
+              'library_dirs': ['/usr/local/lib', '/usr/local/cuda/lib64'],
              "defines": [ "NAPI_VERSION=6" ],
              "cflags_cc": [
                 "-O3", "-march=native", "-ffast-math", "-fopenmp", "-lpthread", "-lgomp"
              ],
              "ldflags": [
-                "-fopenmp", "-lpthread", "-lgomp"
+                "-fopenmp", "-lpthread", "-lgomp", "-Wl,-rpath,/usr/local/cuda/lib64"
              ],
              "cflags!": [ "-fno-exceptions" ],
              "cflags_cc!": [ "-fno-exceptions" ],

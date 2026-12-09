@@ -1,4 +1,5 @@
 const {
+  Math: { Calc },
   NetworkBuilder: { NetworkBuilder },
   Layer: { EmbeddingLayer, LSTMLayer, ConcatenateLayer, AttentionWeightedAverageLayer, DenseLayer },
   Optimizer: { OptimizerGradientDescent },
@@ -17,6 +18,7 @@ DatasetVocabularyBuilder.fromSource(
   console.log("getVocabularySize", inputDataset.getVocabularySize());
 
   const vocabularySize = inputDataset.getVocabularySize();
+  Calc.useGPU();
   const builder = new NetworkBuilder([vocabularySize]);
   let embedding;
   const recurrent = [];

@@ -1,4 +1,5 @@
 const {
+  Math: { Calc },
   NetworkBuilder: { NetworkBuilder },
   Layer: {
     EmbeddingLayer,
@@ -38,6 +39,7 @@ DatasetVocabularyBuilder.fromSource(
   console.log("getVocabularySize", inputDataset.getVocabularySize());
 
   const vocabularySize = inputDataset.getVocabularySize();
+  Calc.useGPU();
   const builder = new NetworkBuilder([vocabularySize]);
   let stream;
 
@@ -101,7 +103,7 @@ DatasetVocabularyBuilder.fromSource(
       n: 1,
       prefix: "When",
       temperature: 0.5,
-      maxGenLength: 40,
+      maxGenLength: 100,
       maxLength: context,
       returnAsList: true,
     })}`);

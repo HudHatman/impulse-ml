@@ -10,6 +10,8 @@
 //#include <cuda.h>
 //#include <cuda_runtime.h>
 
+#include <cuda_runtime.h>
+
 #include "native_device.hpp"
 
 Native::Memory * Native::Device::alloc(size_t size) {
@@ -26,11 +28,8 @@ Native::Memory * Native::Device::alloc(size_t size) {
 int Native::Device::getDeviceId() { return this->_deviceId; }
 
 void Native::Device::getComputeCapability(int * minor, int * major) {
-    //CUresult result = cuDeviceComputeCapability(minor, major, this->getDeviceId());
-
-    //if (result != CUDA_SUCCESS) {
-
-    //}
+    if (minor) *minor = this->_minor;
+    if (major) *major = this->_major;
 }
 
 void Native::Device::wrap(v8::Local<v8::Object> instance) {
@@ -38,25 +37,33 @@ void Native::Device::wrap(v8::Local<v8::Object> instance) {
 }
 
 size_t Native::Device::getTotalMemory() {
-    //size_t totalMemory;
-    //CUresult result = cuDeviceTotalMem(&totalMemory, this->getDeviceId());
-
-    //if (result == CUDA_SUCCESS) {
-    //    return totalMemory;
-    //}
-    return 0;
+    return this->_totalMemory;
 }
 
 std::string Native::Device::getDeviceName() {
-    //char deviceName[256];
+    return this->_name;
+}
 
-    //CUresult result = cuDeviceGetName(deviceName, 256, this->getDeviceId());
-
-    //if (result == CUDA_SUCCESS) {
-    //    return std::string(deviceName);
-    //} else {
-        return std::string("");
-    //}
+std::string Native::Device::activate() {
+    const int deviceId = this->_deviceId < 0 ? 0 : this->_deviceId;
+    cudaError_t err = cudaSetDevice(deviceId);
+    if (err != cudaSuccess) {
+        return std::string("cudaSetDevice: ") + cudaGetErrorString(err);
+    }
+    err = cudaDeviceSynchronize();
+    if (err != cudaSuccess) {
+        return std::string("cudaDeviceSynchronize: ") + cudaGetErrorString(err);
+    }
+    cudaDeviceProp prop;
+    err = cudaGetDeviceProperties(&prop, deviceId);
+    if (err != cudaSuccess) {
+        return std::string("cudaGetDeviceProperties: ") + cudaGetErrorString(err);
+    }
+    this->_name = prop.name;
+    this->_totalMemory = prop.totalGlobalMem;
+    this->_major = prop.major;
+    this->_minor = prop.minor;
+    return "";
 }
 
 void Native::Device::setIsGPU(bool value) {

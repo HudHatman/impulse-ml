@@ -133,10 +133,13 @@ abstract class AbstractLayer1D extends AbstractLayer {
   }
 
   build(weights: any) {
+    if (!weights || !weights.W || !weights.b) {
+      return;
+    }
     this.W.destroy();
     this.b.destroy();
-    this.W = new CalcMatrix2D(weights["W"].rows, weights["W"].cols).allocate().set(weights.data);
-    this.b = new CalcMatrix2D(weights["b"].rows, weights["b"].rows).allocate().set(weights["b"].data);
+    this.W = new CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
+    this.b = new CalcMatrix2D(weights.b.rows, weights.b.cols).allocate().set(weights.b.data);
   }
 }
 

@@ -65,7 +65,13 @@ extern "C" {
     void algebra_residual_forward(MEMORY * inputs, MEMORY * outputs);
     void algebra_mha_forward(MEMORY * inputs, MEMORY * outputs);
     void algebra_mha_backward(MEMORY * inputs, MEMORY * outputs);
-    //void algebra_img2col(MEMORY * inputs, MEMORY * outputs);
+    // Image columns are channel-first, then row, then column. A 28x28 MNIST
+    // vector is channel 0 in row-major order. Patches follow the same order.
+    void algebra_im2col(MEMORY * inputs, MEMORY * outputs);
+    void algebra_col2im(MEMORY * inputs, MEMORY * outputs);
+    void algebra_conv_pack(MEMORY * inputs, MEMORY * outputs);
+    void algebra_conv_unpack(MEMORY * inputs, MEMORY * outputs);
+    void algebra_copy_columns(MEMORY * inputs, MEMORY * outputs);
 }
 
 #endif

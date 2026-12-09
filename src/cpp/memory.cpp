@@ -12,6 +12,7 @@ struct MemoryTemplates {
   v8::Global<v8::Function> setDepthFunction;
   v8::Global<v8::Function> cloneFunction;
   v8::Global<v8::Function> copyFromFunction;
+  v8::Global<v8::Function> resideFunction;
 };
 
 MemoryTemplates *memoryTemplates = nullptr;
@@ -37,6 +38,7 @@ v8::Local<v8::Object> Addon::Memory::NewInstance(v8::Isolate *isolate, Native::M
     memoryTemplates->setDepthFunction.Reset(isolate, remember(Addon::Memory::setDepth));
     memoryTemplates->cloneFunction.Reset(isolate, remember(Addon::Memory::clone));
     memoryTemplates->copyFromFunction.Reset(isolate, remember(Addon::Memory::copyFrom));
+    memoryTemplates->resideFunction.Reset(isolate, remember(Addon::Memory::reside));
   }
 
   v8::Local<v8::Object> memoryInstance = memoryTemplates->constructor.Get(isolate)
@@ -52,6 +54,7 @@ v8::Local<v8::Object> Addon::Memory::NewInstance(v8::Isolate *isolate, Native::M
   memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "setDepth").ToLocalChecked(), memoryTemplates->setDepthFunction.Get(isolate)).ToChecked();
   memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "clone").ToLocalChecked(), memoryTemplates->cloneFunction.Get(isolate)).ToChecked();
   memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "copyFrom").ToLocalChecked(), memoryTemplates->copyFromFunction.Get(isolate)).ToChecked();
+  memoryInstance->Set(context, v8::String::NewFromUtf8(isolate, "reside").ToLocalChecked(), memoryTemplates->resideFunction.Get(isolate)).ToChecked();
 
   mem->wrap(memoryInstance);
 
@@ -200,6 +203,19 @@ void Addon::Memory::setHeight(const v8::FunctionCallbackInfo <v8::Value> &args) 
   int cols = args[0]->Int32Value(context).ToChecked();
   m->setCols(cols);
 
+  args.GetReturnValue().Set(instance);
+}
+
+void Addon::Memory::reside(const v8::FunctionCallbackInfo <v8::Value> &args) {
+  v8::Isolate* isolate = args.GetIsolate();
+  v8::Local<v8::Object> instance = args.This();
+  if (args.Length() < 1 || !args[0]->IsBoolean()) {
+    isolate->ThrowException(v8::Exception::TypeError(
+        v8::String::NewFromUtf8(isolate, "Argument 0 must be a boolean.").ToLocalChecked()));
+    return;
+  }
+  Native::Memory *m = node::ObjectWrap::Unwrap<Native::Memory>(instance);
+  m->reside(args[0]->BooleanValue(isolate));
   args.GetReturnValue().Set(instance);
 }
 

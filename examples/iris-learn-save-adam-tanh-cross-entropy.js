@@ -1,5 +1,5 @@
 const {
-  NetworkBuilder: { NetworkBuilder1D },
+  NetworkBuilder: { NetworkBuilder },
   Layer: { LogisticLayer, ReluLayer, TanhLayer, SoftmaxLayer },
   Optimizer: { OptimizerGradientDescent, OptimizerMomentum, OptimizerAdagrad, OptimizerRMSProp, OptimizerAdam },
   Trainer: { BatchTrainer },
@@ -10,7 +10,7 @@ const {
 } = require("../dist/impulse-ml.dev.js");
 const path = require("path");
 
-const builder = new NetworkBuilder1D([4]);
+const builder = new NetworkBuilder([4]);
 builder
   .createLayer(TanhLayer, (layer) => {
     layer.setSize(12);

@@ -19,7 +19,7 @@ namespace Native {
         ~Module() {}
         void wrap(v8::Local<v8::Object> instance);
         //CUmodule getCudaModule();
-        Native::Module * load(int deviceId, const char * moduleName);
+        Native::Module * load(int deviceId, const char * moduleName, bool gpu);
         void * getHandle() { return this->_handle; };
     protected:
     private:

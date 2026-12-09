@@ -6,6 +6,9 @@ typedef struct {
     int rows;
     int cols;
     int depth;
+    // Value last uploaded by set() for a 1-element buffer. Kernel launches read
+    // this instead of copying the scalar back from the device.
+    double hostScalar;
 } MEMORY;
 
 #endif

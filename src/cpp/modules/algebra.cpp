@@ -15,6 +15,7 @@
 #include <type_traits>
 #include <omp.h>
 #include <dlfcn.h>
+#include <cstring>
 
 static bool initialized = false;
 
@@ -492,4 +493,196 @@ void algebra_adagrad_optimize(MEMORY * inputs, MEMORY * outputs) {
     // Update weights and biases
     W_out = W.array() - (gW.array() * learningRate) / (dW_out.array().sqrt() + epsilon);
     b_out = b.array() - (gb.array() * learningRate) / (db_out.array().sqrt() + epsilon);
+}
+
+static int convSpatial(int length, int kernel, int stride, int pad) {
+    if (stride < 1) {
+        return 0;
+    }
+    return (length + 2 * pad - kernel) / stride + 1;
+}
+
+static bool convArgs(int height, int width, int channels, int kernel, int stride, int outH, int outW) {
+    return height > 0 && width > 0 && channels > 0 && kernel > 0 && stride > 0 && outH > 0 && outW > 0;
+}
+
+// inputs: image (C*H*W, N), height, width, channels, kernel, stride, padding, columns (K*K*C, N*Hout*Wout)
+void algebra_im2col(MEMORY * inputs, MEMORY * /*outputs*/) {
+    init();
+
+    const int height = static_cast<int>(inputs[1].memory[0]);
+    const int width = static_cast<int>(inputs[2].memory[0]);
+    const int channels = static_cast<int>(inputs[3].memory[0]);
+    const int kernel = static_cast<int>(inputs[4].memory[0]);
+    const int stride = static_cast<int>(inputs[5].memory[0]);
+    const int pad = static_cast<int>(inputs[6].memory[0]);
+    const int outH = convSpatial(height, kernel, stride, pad);
+    const int outW = convSpatial(width, kernel, stride, pad);
+    const int batch = inputs[0].cols;
+    const int imageSize = channels * height * width;
+    const int spatial = outH * outW;
+    const int patch = kernel * kernel * channels;
+
+    if (!convArgs(height, width, channels, kernel, stride, outH, outW) ||
+        inputs[0].rows != imageSize || inputs[7].rows != patch || inputs[7].cols != batch * spatial) {
+        std::cerr << "algebra_im2col: dimension error" << std::endl;
+        return;
+    }
+
+    const double * image = inputs[0].memory;
+    double * columns = inputs[7].memory;
+
+    #pragma omp parallel for schedule(static)
+    for (int n = 0; n < batch; ++n) {
+        const double * src = image + static_cast<long>(n) * imageSize;
+        for (int oh = 0; oh < outH; ++oh) {
+            for (int ow = 0; ow < outW; ++ow) {
+                double * dst = columns + (static_cast<long>(n) * spatial + oh * outW + ow) * patch;
+                int row = 0;
+                for (int c = 0; c < channels; ++c) {
+                    for (int kh = 0; kh < kernel; ++kh) {
+                        for (int kw = 0; kw < kernel; ++kw, ++row) {
+                            const int ih = oh * stride + kh - pad;
+                            const int iw = ow * stride + kw - pad;
+                            if (ih >= 0 && ih < height && iw >= 0 && iw < width) {
+                                dst[row] = src[(c * height + ih) * width + iw];
+                            } else {
+                                dst[row] = 0.0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// inputs: columns (K*K*C, N*Hout*Wout), height, width, channels, kernel, stride, padding, image (C*H*W, N)
+void algebra_col2im(MEMORY * inputs, MEMORY * /*outputs*/) {
+    init();
+
+    const int height = static_cast<int>(inputs[1].memory[0]);
+    const int width = static_cast<int>(inputs[2].memory[0]);
+    const int channels = static_cast<int>(inputs[3].memory[0]);
+    const int kernel = static_cast<int>(inputs[4].memory[0]);
+    const int stride = static_cast<int>(inputs[5].memory[0]);
+    const int pad = static_cast<int>(inputs[6].memory[0]);
+    const int outH = convSpatial(height, kernel, stride, pad);
+    const int outW = convSpatial(width, kernel, stride, pad);
+    const int batch = inputs[7].cols;
+    const int imageSize = channels * height * width;
+    const int spatial = outH * outW;
+    const int patch = kernel * kernel * channels;
+
+    if (!convArgs(height, width, channels, kernel, stride, outH, outW) ||
+        inputs[7].rows != imageSize || inputs[0].rows != patch || inputs[0].cols != batch * spatial) {
+        std::cerr << "algebra_col2im: dimension error" << std::endl;
+        return;
+    }
+
+    const double * columns = inputs[0].memory;
+    double * image = inputs[7].memory;
+
+    #pragma omp parallel for schedule(static)
+    for (int n = 0; n < batch; ++n) {
+        double * dst = image + static_cast<long>(n) * imageSize;
+        std::fill(dst, dst + imageSize, 0.0);
+        for (int oh = 0; oh < outH; ++oh) {
+            for (int ow = 0; ow < outW; ++ow) {
+                const double * src = columns + (static_cast<long>(n) * spatial + oh * outW + ow) * patch;
+                int row = 0;
+                for (int c = 0; c < channels; ++c) {
+                    for (int kh = 0; kh < kernel; ++kh) {
+                        for (int kw = 0; kw < kernel; ++kw, ++row) {
+                            const int ih = oh * stride + kh - pad;
+                            const int iw = ow * stride + kw - pad;
+                            if (ih >= 0 && ih < height && iw >= 0 && iw < width) {
+                                dst[(c * height + ih) * width + iw] += src[row];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// inputs: patches (F, N*S), spatial, packed (F*S, N)
+void algebra_conv_pack(MEMORY * inputs, MEMORY * /*outputs*/) {
+    init();
+
+    const int filters = inputs[0].rows;
+    const int spatial = static_cast<int>(inputs[1].memory[0]);
+    const int covered = inputs[0].cols;
+    const int batch = spatial > 0 ? covered / spatial : 0;
+    if (spatial < 1 || filters < 1 || batch < 1 || batch * spatial != covered ||
+        inputs[2].rows != filters * spatial || inputs[2].cols != batch) {
+        std::cerr << "algebra_conv_pack: dimension error" << std::endl;
+        return;
+    }
+
+    const double * patches = inputs[0].memory;
+    double * packed = inputs[2].memory;
+    const int span = filters * spatial;
+
+    #pragma omp parallel for schedule(static)
+    for (int n = 0; n < batch; ++n) {
+        for (int s = 0; s < spatial; ++s) {
+            const double * src = patches + (static_cast<long>(n) * spatial + s) * filters;
+            double * dst = packed + static_cast<long>(n) * span;
+            for (int f = 0; f < filters; ++f) {
+                dst[f * spatial + s] = src[f];
+            }
+        }
+    }
+}
+
+// inputs: packed (F*S, N), spatial, patches (F, N*S)
+void algebra_conv_unpack(MEMORY * inputs, MEMORY * /*outputs*/) {
+    init();
+
+    const int spatial = static_cast<int>(inputs[1].memory[0]);
+    const int batch = inputs[0].cols;
+    const int span = inputs[0].rows;
+    const int filters = inputs[2].rows;
+    if (spatial < 1 || filters < 1 || batch < 1 || span != filters * spatial ||
+        inputs[2].cols != batch * spatial) {
+        std::cerr << "algebra_conv_unpack: dimension error" << std::endl;
+        return;
+    }
+
+    const double * packed = inputs[0].memory;
+    double * patches = inputs[2].memory;
+
+    #pragma omp parallel for schedule(static)
+    for (int n = 0; n < batch; ++n) {
+        const double * src = packed + static_cast<long>(n) * span;
+        for (int s = 0; s < spatial; ++s) {
+            double * dst = patches + (static_cast<long>(n) * spatial + s) * filters;
+            for (int f = 0; f < filters; ++f) {
+                dst[f] = src[f * spatial + s];
+            }
+        }
+    }
+}
+
+// inputs: source, destination, column offset. Copies source into destination columns.
+void algebra_copy_columns(MEMORY * inputs, MEMORY * /*outputs*/) {
+    init();
+
+    const int rows = inputs[0].rows;
+    const int cols = inputs[0].cols;
+    const int offset = static_cast<int>(inputs[2].memory[0]);
+    if (rows != inputs[1].rows || rows < 0 || cols < 0 || offset < 0 || offset + cols > inputs[1].cols) {
+        std::cerr << "algebra_copy_columns: dimension error" << std::endl;
+        return;
+    }
+    if (rows == 0 || cols == 0) {
+        return;
+    }
+    std::memcpy(
+        inputs[1].memory + static_cast<long>(offset) * rows,
+        inputs[0].memory,
+        static_cast<size_t>(rows) * static_cast<size_t>(cols) * sizeof(double)
+    );
 }
