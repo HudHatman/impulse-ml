@@ -33,7 +33,8 @@ export class BackpropagationRNN extends AbstractBackPropagation {
         if (!sigma || sigma[t] == null) {
           throw new Error(`RNN backward is missing a target at timestep ${t}.`);
         }
-        const dy = subtract(layer.yCache[t], sigma[t]);
+        const x = layer.xCache.length > 0 ? layer.xCache[t] : input[t];
+        const dy = isLastLayer ? subtract(layer.yCache[t], sigma[t]) : sigma[t];
 
         const aT = transpose(layer.aCache[t + 1]);
         const dWyaInc = dot(dy, aT);
@@ -48,7 +49,9 @@ export class BackpropagationRNN extends AbstractBackPropagation {
         const wyaT = transpose(layer.Wya);
         const fromOutput = dot(wyaT, dy);
         wyaT.destroy();
-        dy.destroy();
+        if (isLastLayer) {
+          dy.destroy();
+        }
         const da = add(fromOutput, dANext);
         fromOutput.destroy();
 
@@ -66,7 +69,7 @@ export class BackpropagationRNN extends AbstractBackPropagation {
         aPrevT.destroy();
         dWaaInc.destroy();
 
-        const xT = transpose(input[t]);
+        const xT = transpose(x);
         const dWaxInc = dot(dtanh, xT);
         const dWaxNext = add(layer.dWax, dWaxInc);
         layer.dWax.replace(dWaxNext);

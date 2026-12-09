@@ -9,6 +9,12 @@ import {
   ConcatenateLayer,
   AttentionWeightedAverageLayer,
   DenseLayer,
+  LayerNormLayer,
+  MultiHeadAttentionLayer,
+  GELULayer,
+  TokenLinearLayer,
+  ResidualAddLayer,
+  LastTokenLayer,
 } from "./Network/Layer";
 import { AbstractLayer1D } from "./Network/Layer/AbstractLayer1D";
 
@@ -25,6 +31,12 @@ export enum LayerType {
   embedding = "embedding",
   concatenate = "concatenate",
   attention = "attention",
+  multihead = "multihead",
+  layernorm = "layernorm",
+  gelu = "gelu",
+  linear = "linear",
+  residual = "residual",
+  last = "last",
   dense = "dense",
 }
 
@@ -38,6 +50,12 @@ export type Layers =
   | EmbeddingLayer
   | ConcatenateLayer
   | AttentionWeightedAverageLayer
+  | LayerNormLayer
+  | MultiHeadAttentionLayer
+  | GELULayer
+  | TokenLinearLayer
+  | ResidualAddLayer
+  | LastTokenLayer
   | DenseLayer
   | AbstractLayer1D;
-export type Layers1D = LogisticLayer | SoftmaxLayer | TanhLayer | ReluLayer | RNNLayer | LSTMLayer | DenseLayer;
+export type Layers1D = LogisticLayer | SoftmaxLayer | TanhLayer | ReluLayer | RNNLayer | LSTMLayer | DenseLayer | LastTokenLayer;

@@ -465,12 +465,24 @@ class Network extends AbstractNetwork {
       const described = layer as Layers & {
         returnsHiddenState?: () => boolean;
         getSourceIndices?: (layers: Layers[]) => number[];
+        getHeads?: () => number;
+        gamma?: CalcMatrix2D;
+        beta?: CalcMatrix2D;
+        Wq?: CalcMatrix2D;
+        bq?: CalcMatrix2D;
+        Wk?: CalcMatrix2D;
+        bk?: CalcMatrix2D;
+        Wv?: CalcMatrix2D;
+        bv?: CalcMatrix2D;
+        Wo?: CalcMatrix2D;
+        bo?: CalcMatrix2D;
       };
       const entry: {
         type: string;
         size: ReturnType<Layers["getSize"]>;
         returnHidden?: boolean;
         sources?: number[];
+        heads?: number;
         weights: Record<string, { data: number[]; rows: number; cols: number } | null>;
       } = {
         type: layer.getType(),
@@ -495,8 +507,20 @@ class Network extends AbstractNetwork {
           Wax: matrix(layer.Wax),
           Waa: matrix(layer.Waa),
           ba: matrix(layer.ba),
+          gamma: matrix(described.gamma),
+          beta: matrix(described.beta),
+          Wq: matrix(described.Wq),
+          bq: matrix(described.bq),
+          Wk: matrix(described.Wk),
+          bk: matrix(described.bk),
+          Wv: matrix(described.Wv),
+          bv: matrix(described.bv),
+          Wo: matrix(described.Wo),
         },
       };
+      if (typeof described.getHeads === "function") {
+        entry.heads = described.getHeads();
+      }
       if (typeof described.returnsHiddenState === "function") {
         entry.returnHidden = described.returnsHiddenState();
       }

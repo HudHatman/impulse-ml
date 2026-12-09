@@ -5,4 +5,5 @@ export interface JSONLayerData {
   size: Dimension | number;
   returnHidden?: boolean;
   sources?: number[];
+  heads?: number;
 }

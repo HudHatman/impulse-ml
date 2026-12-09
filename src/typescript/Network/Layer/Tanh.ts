@@ -4,7 +4,7 @@ import { AbstractLayer1D } from "./AbstractLayer1D";
 
 class TanhLayer extends AbstractLayer1D {
   activation(m: CalcMatrix2D): CalcMatrix2D {
-    return m.tanh();
+    return Calc.instance(({ tanh }) => tanh(m));
   }
 
   getType(): LayerType {

@@ -1,5 +1,5 @@
 const {
-  NetworkBuilder: { NetworkBuilder1D },
+  NetworkBuilder: { NetworkBuilder },
   Layer: { LogisticLayer, ReluLayer, TanhLayer, SoftmaxLayer },
   Optimizer: { OptimizerGradientDescent, OptimizerMomentum, OptimizerAdagrad, OptimizerRMSProp, OptimizerAdam },
   Trainer: { BatchTrainer },
@@ -16,7 +16,7 @@ const mem = () => {
   }
 }
 
-const network = NetworkBuilder1D.fromJSON("./iris.json").then((network) => {
+const network = NetworkBuilder.fromJSON("./iris.json").then((network) => {
   DatasetBuilder.fromSource(DatasetBuilderSourceCSV.fromLocalFile(path.resolve(__dirname, "../data/iris_x.csv"))).then(
     async (inputDataset) => {
       console.log("Loaded iris_x.csv");

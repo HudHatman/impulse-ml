@@ -1,5 +1,5 @@
 import { Calc, CalcMatrix2D, CalcScalar } from "../../Math";
-import { Dimension, LayerType } from "../../types";
+import { Dimension, Layers, LayerType } from "../../types";
 import { AbstractLayer } from "./AbstractLayer";
 import { DatasetVocabulary } from "../../Dataset/DatasetVocabulary";
 
@@ -16,6 +16,7 @@ class RNNLayer extends AbstractLayer {
   public dWya: CalcMatrix2D;
   public dba: CalcMatrix2D;
   public dby: CalcMatrix2D;
+  public xCache: Array<CalcMatrix2D> = [];
 
   constructor() {
     super();
@@ -74,8 +75,20 @@ class RNNLayer extends AbstractLayer {
     return false;
   }
 
+  transition(previousLayer: Layers): RNNLayer {
+    super.transition(previousLayer);
+    this.setWidth(previousLayer.getOutputFeatureCount());
+    return this;
+  }
+
+  // The published sequence is the softmax over the input width, not the hidden state.
+  getOutputFeatureCount(): number {
+    return this.getWidth();
+  }
+
   forward(input: Array<CalcMatrix2D>): Array<CalcMatrix2D> {
     this.releaseCaches();
+    this.xCache = input;
 
     Calc.instance(({ setZeros, dot, add, tanh, softmax }) => {
       this.aCache[0] = new CalcMatrix2D(this.getHeight(), 1).allocate();
@@ -102,6 +115,7 @@ class RNNLayer extends AbstractLayer {
       }
     });
 
+    this.outputSequence = this.yCache;
     return this.yCache;
   }
 
@@ -110,6 +124,8 @@ class RNNLayer extends AbstractLayer {
     this.aCache = [];
     this.yCache.forEach((matrix) => matrix.destroy());
     this.yCache = [];
+    this.outputSequence = [];
+    this.xCache = [];
   }
 
   activation(m: CalcMatrix2D): CalcMatrix2D {

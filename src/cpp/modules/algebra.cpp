@@ -22,11 +22,11 @@ static void init() {
     if (initialized) return;
     initialized = true;
     Eigen::initParallel();
-    omp_set_num_threads(1);
-    Eigen::setNbThreads(1);
+    omp_set_num_threads(12);
+    Eigen::setNbThreads(12);
     auto setThreads = reinterpret_cast<void (*)(int)>(dlsym(RTLD_DEFAULT, "openblas_set_num_threads"));
     if (setThreads != nullptr) {
-        setThreads(1);
+        setThreads(12);
     }
 }
 

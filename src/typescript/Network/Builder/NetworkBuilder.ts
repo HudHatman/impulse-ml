@@ -7,12 +7,19 @@ import {
   ConcatenateLayer,
   DenseLayer,
   EmbeddingLayer,
+  GELULayer,
+  LastTokenLayer,
+  LayerNormLayer,
   LogisticLayer,
   LSTMLayer,
+  MultiHeadAttentionLayer,
+  PurelinLayer,
   ReluLayer,
+  ResidualAddLayer,
   RNNLayer,
   SoftmaxLayer,
   TanhLayer,
+  TokenLinearLayer,
 } from "../Layer";
 import { JSONLayerData } from "./types";
 
@@ -46,6 +53,8 @@ class NetworkBuilder extends AbstractNetworkBuilder {
             layerClass = SoftmaxLayer;
           } else if (layerData["type"] === "relu") {
             layerClass = ReluLayer;
+          } else if (layerData["type"] === "purelin") {
+            layerClass = PurelinLayer;
           } else if (layerData["type"] === "tanh") {
             layerClass = TanhLayer;
           } else if (layerData["type"] === "lstm") {
@@ -58,6 +67,18 @@ class NetworkBuilder extends AbstractNetworkBuilder {
             layerClass = ConcatenateLayer;
           } else if (layerData["type"] === "attention") {
             layerClass = AttentionWeightedAverageLayer;
+          } else if (layerData["type"] === "multihead") {
+            layerClass = MultiHeadAttentionLayer;
+          } else if (layerData["type"] === "layernorm") {
+            layerClass = LayerNormLayer;
+          } else if (layerData["type"] === "gelu") {
+            layerClass = GELULayer;
+          } else if (layerData["type"] === "linear") {
+            layerClass = TokenLinearLayer;
+          } else if (layerData["type"] === "residual") {
+            layerClass = ResidualAddLayer;
+          } else if (layerData["type"] === "last") {
+            layerClass = LastTokenLayer;
           } else if (layerData["type"] === "dense") {
             layerClass = DenseLayer;
           }
@@ -67,7 +88,11 @@ class NetworkBuilder extends AbstractNetworkBuilder {
               setReturnHidden?: (value: boolean) => void;
               setSources?: (sources: Layers[]) => void;
               setSize?: (value: number) => void;
+              setHeads?: (value: number) => void;
             };
+            if (layerData.heads && tunable.setHeads) {
+              tunable.setHeads(layerData.heads);
+            }
             if (layerData.returnHidden && tunable.setReturnHidden) {
               tunable.setReturnHidden(true);
             }

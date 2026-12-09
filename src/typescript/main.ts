@@ -2,6 +2,7 @@ import Math from "./Math";
 import { NetworkBuilder as RealNetworkBuilder } from "./Network/Builder";
 import {
   LogisticLayer,
+  PurelinLayer,
   ReluLayer,
   SoftmaxLayer,
   TanhLayer,
@@ -10,6 +11,12 @@ import {
   EmbeddingLayer,
   ConcatenateLayer,
   AttentionWeightedAverageLayer,
+  LayerNormLayer,
+  MultiHeadAttentionLayer,
+  GELULayer,
+  TokenLinearLayer,
+  ResidualAddLayer,
+  LastTokenLayer,
   DenseLayer,
 } from "./Network/Layer";
 import {
@@ -42,6 +49,7 @@ const NetworkBuilder = { NetworkBuilder: RealNetworkBuilder };
 const Layer = {
   SoftmaxLayer,
   LogisticLayer,
+  PurelinLayer,
   ReluLayer,
   TanhLayer,
   RNNLayer,
@@ -49,6 +57,12 @@ const Layer = {
   EmbeddingLayer,
   ConcatenateLayer,
   AttentionWeightedAverageLayer,
+  LayerNormLayer,
+  MultiHeadAttentionLayer,
+  GELULayer,
+  TokenLinearLayer,
+  ResidualAddLayer,
+  LastTokenLayer,
   DenseLayer,
 };
 const Optimizer = {

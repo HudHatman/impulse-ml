@@ -56,6 +56,15 @@ extern "C" {
     void algebra_concat(MEMORY * inputs, MEMORY * outputs);
     void algebra_split(MEMORY * inputs, MEMORY * outputs);
     void algebra_one_hot_nll(MEMORY * inputs, MEMORY * outputs);
+    void algebra_layernorm_forward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_layernorm_backward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_gelu_forward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_gelu_backward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_token_linear_forward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_token_linear_backward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_residual_forward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_mha_forward(MEMORY * inputs, MEMORY * outputs);
+    void algebra_mha_backward(MEMORY * inputs, MEMORY * outputs);
     //void algebra_img2col(MEMORY * inputs, MEMORY * outputs);
 }
 

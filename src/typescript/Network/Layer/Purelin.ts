@@ -1,4 +1,4 @@
-import { CalcMatrix2D } from "../../Math";
+import { Calc, CalcMatrix2D } from "../../Math";
 import { LayerType } from "../../types";
 import { AbstractLayer1D } from "./AbstractLayer1D";
 
@@ -12,9 +12,11 @@ class PurelinLayer extends AbstractLayer1D {
   }
 
   derivative(delta: CalcMatrix2D): CalcMatrix2D {
-    return delta.calcSync((calc: any) => {
-      return calc.setZeros().add(1.0);
+    const ones = new CalcMatrix2D(delta.rows(), delta.cols()).allocate();
+    Calc.usingNumbers([1, 1], ([value, count]) => {
+      Calc.run("algebra", "algebra_fill", [value, count, ones]);
     });
+    return ones;
   }
 }
 

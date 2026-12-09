@@ -5,6 +5,12 @@ import { Backpropagation1Dto1D } from "./Backpropagation1Dto1D";
 import { BackpropagationEmbedding } from "./BackpropagationEmbedding";
 import { BackpropagationConcatenate } from "./BackpropagationConcatenate";
 import { BackpropagationAttention } from "./BackpropagationAttention";
+import { BackpropagationLayerNorm } from "./BackpropagationLayerNorm";
+import { BackpropagationMultiHead } from "./BackpropagationMultiHead";
+import { BackpropagationGELU } from "./BackpropagationGELU";
+import { BackpropagationTokenLinear } from "./BackpropagationTokenLinear";
+import { BackpropagationResidual } from "./BackpropagationResidual";
+import { BackpropagationLastToken } from "./BackpropagationLastToken";
 import { AbstractBackPropagation } from "./AbstractBackpropagation";
 
 export class BackpropagationFactory {
@@ -19,6 +25,18 @@ export class BackpropagationFactory {
       return new BackpropagationConcatenate(layer, previousLayer);
     } else if (layer.getType() === LayerType.attention) {
       return new BackpropagationAttention(layer, previousLayer);
+    } else if (layer.getType() === LayerType.layernorm) {
+      return new BackpropagationLayerNorm(layer, previousLayer);
+    } else if (layer.getType() === LayerType.multihead) {
+      return new BackpropagationMultiHead(layer, previousLayer);
+    } else if (layer.getType() === LayerType.gelu) {
+      return new BackpropagationGELU(layer, previousLayer);
+    } else if (layer.getType() === LayerType.linear) {
+      return new BackpropagationTokenLinear(layer, previousLayer);
+    } else if (layer.getType() === LayerType.residual) {
+      return new BackpropagationResidual(layer, previousLayer);
+    } else if (layer.getType() === LayerType.last) {
+      return new BackpropagationLastToken(layer, previousLayer);
     } else {
       return new Backpropagation1Dto1D(layer, previousLayer);
     }
