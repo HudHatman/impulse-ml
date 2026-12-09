@@ -18,7 +18,7 @@ DatasetVocabularyBuilder.fromSource(
   console.log("getVocabularySize", inputDataset.getVocabularySize());
 
   const vocabularySize = inputDataset.getVocabularySize();
-  Calc.useGPU();
+  //Calc.useGPU();
   const builder = new NetworkBuilder([vocabularySize]);
   let embedding;
   const recurrent = [];
@@ -44,8 +44,6 @@ DatasetVocabularyBuilder.fromSource(
 
   const network = builder.getNetwork();
 
-  network.save("shakespeare.json");
-
   const trainer = new VocabularyTrainer(network, new OptimizerGradientDescent(), new CrossEntropyCost());
   trainer.setIterations(5);
   trainer.setLearningRate(0.01);
@@ -58,7 +56,7 @@ DatasetVocabularyBuilder.fromSource(
       console.log(
         `loss: ${loss} SAMPLE: ${network.generateText(inputDataset, {
           n: 1,
-          prefix: "When",
+          prefix: "HUD",
           temperature: 0.5,
           maxGenLength: 100,
           maxLength: 100,

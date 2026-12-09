@@ -5,6 +5,8 @@ import { AbstractLayer } from "./AbstractLayer";
 class AttentionWeightedAverageLayer extends AbstractLayer {
   public W: CalcMatrix2D = new CalcMatrix2D();
   public dW: CalcMatrix2D = new CalcMatrix2D();
+  public recency: CalcMatrix2D = new CalcMatrix2D();
+  public dRecency: CalcMatrix2D = new CalcMatrix2D();
   public A: CalcMatrix2D = new CalcMatrix2D();
   public attentionWeights: number[] = [];
   public attentionWeightColumn: CalcMatrix2D = new CalcMatrix2D();
@@ -31,10 +33,16 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
 
     this.W.resize(features, 1);
     this.dW.resize(features, 1);
+    this.recency.resize(1, 1);
+    this.dRecency.resize(1, 1);
     Calc.instance(({ setRandom, setZeros }) => {
       setRandom(this.W, 0.05);
       setZeros(this.dW);
+      setZeros(this.dRecency);
     });
+    // A step back starts 0.25 nats below the next one, so the latest tokens
+    // carry the loss before the content weights have learned anything.
+    this.recency.set([0.25]);
   }
 
   forward(input: Array<CalcMatrix2D>): CalcMatrix2D {
@@ -53,7 +61,7 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
       Calc.run(
         "algebra",
         "algebra_attention_forward",
-        [this.W, count, ...input],
+        [this.W, this.recency, count, ...input],
         [this.A, this.attentionWeightColumn],
       );
     });
@@ -111,8 +119,8 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
   }
 
   applyGradients(learningRate: number): void {
-    Calc.usingNumbers([learningRate, 1], ([rate, count]) => {
-      Calc.run("algebra", "algebra_sgd", [rate, count, this.W, this.dW]);
+    Calc.usingNumbers([learningRate, 2], ([rate, count]) => {
+      Calc.run("algebra", "algebra_sgd", [rate, count, this.W, this.dW, this.recency, this.dRecency]);
     });
   }
 
@@ -122,6 +130,10 @@ class AttentionWeightedAverageLayer extends AbstractLayer {
     }
     this.W.destroy();
     this.W = new CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
+    if (weights.recency) {
+      this.recency.destroy();
+      this.recency = new CalcMatrix2D(weights.recency.rows, weights.recency.cols).allocate().set(weights.recency.data);
+    }
   }
 }
 

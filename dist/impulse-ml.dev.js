@@ -496,6 +496,11 @@ var DatasetVocabulary = /*#__PURE__*/function () {
       });
       var jobs = [];
       lines.forEach(function (tokens, line) {
+        if (_this2.metaToken && tokens.length <= 2 && tokens.every(function (token) {
+          return token === _this2.metaToken;
+        })) {
+          return;
+        }
         var lastEnd = _this2.metaToken ? tokens.length - 2 : Math.max(0, tokens.length - 1);
         for (var end = 0; end <= lastEnd; end += stepSize) {
           var target = tokens[end + 1];
@@ -508,6 +513,12 @@ var DatasetVocabulary = /*#__PURE__*/function () {
           });
         }
       });
+      for (var i = jobs.length - 1; i > 0; i -= 1) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var swap = jobs[i];
+        jobs[i] = jobs[j];
+        jobs[j] = swap;
+      }
       jobs.forEach(function (_ref) {
         var line = _ref.line,
           end = _ref.end;
@@ -2488,6 +2499,8 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
     _this = _callSuper(this, AttentionWeightedAverageLayer, [].concat(args));
     _defineProperty(_this, "W", new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D());
     _defineProperty(_this, "dW", new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D());
+    _defineProperty(_this, "recency", new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D());
+    _defineProperty(_this, "dRecency", new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D());
     _defineProperty(_this, "A", new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D());
     _defineProperty(_this, "attentionWeights", []);
     _defineProperty(_this, "attentionWeightColumn", new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D());
@@ -2520,12 +2533,18 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
       }
       this.W.resize(features, 1);
       this.dW.resize(features, 1);
+      this.recency.resize(1, 1);
+      this.dRecency.resize(1, 1);
       _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.instance(function (_ref) {
         var setRandom = _ref.setRandom,
           setZeros = _ref.setZeros;
         setRandom(_this2.W, 0.05);
         setZeros(_this2.dW);
+        setZeros(_this2.dRecency);
       });
+      // A step back starts 0.25 nats below the next one, so the latest tokens
+      // carry the loss before the content weights have learned anything.
+      this.recency.set([0.25]);
     }
   }, {
     key: "forward",
@@ -2543,7 +2562,7 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
       _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers([input.length], function (_ref2) {
         var _ref3 = _slicedToArray(_ref2, 1),
           count = _ref3[0];
-        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_attention_forward", [_this3.W, count].concat(_toConsumableArray(input)), [_this3.A, _this3.attentionWeightColumn]);
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_attention_forward", [_this3.W, _this3.recency, count].concat(_toConsumableArray(input)), [_this3.A, _this3.attentionWeightColumn]);
       });
       this.attentionWeights = Array.from(this.attentionWeightColumn.get());
       return this.A;
@@ -2613,11 +2632,11 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
     key: "applyGradients",
     value: function applyGradients(learningRate) {
       var _this4 = this;
-      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers([learningRate, 1], function (_ref4) {
+      _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.usingNumbers([learningRate, 2], function (_ref4) {
         var _ref5 = _slicedToArray(_ref4, 2),
           rate = _ref5[0],
           count = _ref5[1];
-        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_sgd", [rate, count, _this4.W, _this4.dW]);
+        _Math__WEBPACK_IMPORTED_MODULE_0__.Calc.run("algebra", "algebra_sgd", [rate, count, _this4.W, _this4.dW, _this4.recency, _this4.dRecency]);
       });
     }
   }, {
@@ -2628,6 +2647,10 @@ var AttentionWeightedAverageLayer = /*#__PURE__*/function (_AbstractLayer) {
       }
       this.W.destroy();
       this.W = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.W.rows, weights.W.cols).allocate().set(weights.W.data);
+      if (weights.recency) {
+        this.recency.destroy();
+        this.recency = new _Math__WEBPACK_IMPORTED_MODULE_0__.CalcMatrix2D(weights.recency.rows, weights.recency.cols).allocate().set(weights.recency.data);
+      }
     }
   }]);
 }(_AbstractLayer__WEBPACK_IMPORTED_MODULE_2__.AbstractLayer);
@@ -2789,7 +2812,7 @@ var BackpropagationAttention = /*#__PURE__*/function (_AbstractBackPropagat) {
       _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.usingNumbers([steps], function (_ref) {
         var _ref2 = _slicedToArray(_ref, 1),
           count = _ref2[0];
-        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_attention_backward", [layer.W, layer.dW, sigma, layer.attentionWeightColumn, count].concat(_toConsumableArray(layer.inputSequence)), result);
+        _Math__WEBPACK_IMPORTED_MODULE_1__.Calc.run("algebra", "algebra_attention_backward", [layer.W, layer.dW, layer.dRecency, sigma, layer.attentionWeightColumn, count].concat(_toConsumableArray(layer.inputSequence)), result);
       });
       layer.releaseActivations();
       return result;
@@ -6033,7 +6056,6 @@ var MultiHeadAttentionLayer = /*#__PURE__*/function (_AbstractLayer) {
       this.Wv.destroy();
       this.bv.destroy();
       this.Wo.destroy();
-      this.bo.destroy();
       this.Wq = load("Wq");
       this.bq = load("bq");
       this.Wk = load("Wk");
@@ -6041,7 +6063,10 @@ var MultiHeadAttentionLayer = /*#__PURE__*/function (_AbstractLayer) {
       this.Wv = load("Wv");
       this.bv = load("bv");
       this.Wo = load("Wo");
-      this.bo = load("bo");
+      if (weights.bo) {
+        this.bo.destroy();
+        this.bo = load("bo");
+      }
     }
   }]);
 }(_AbstractLayer__WEBPACK_IMPORTED_MODULE_2__.AbstractLayer);
@@ -7668,7 +7693,8 @@ var Network = /*#__PURE__*/function (_AbstractNetwork) {
             bk: matrix(described.bk),
             Wv: matrix(described.Wv),
             bv: matrix(described.bv),
-            Wo: matrix(described.Wo)
+            Wo: matrix(described.Wo),
+            recency: matrix(described.recency)
           }
         };
         if (typeof described.getHeads === "function") {
@@ -8534,36 +8560,38 @@ var VocabularyTrainer = /*#__PURE__*/function (_AbstractTrainer) {
     value: function trainSequence(vocabulary, network, tx, stride, iteration, step) {
       var _this2 = this;
       var smoothLoss = null;
-      var previous = null;
-      try {
-        vocabulary.loop(function (example) {
-          if (previous) {
-            var output = network.forward(previous);
-            var loss = _this2.crossEntropy(output, previous);
-            smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
-            network.backward(previous, example, _this2.regularization);
-            _this2.applyStep(++step);
-            if (_this2.verbose && _this2.verboseStep > 0 && (step + 1) % _this2.verboseStep === 0) {
-              _this2.stepCallback({
-                iteration: iteration,
-                loss: smoothLoss
-              });
-            }
+      vocabulary.loop(function (example, nextChar) {
+        // The window is the input. Each step predicts the following character,
+        // including the character just after the window. Stride only chooses
+        // where the next window starts.
+        var targets = example.slice(1);
+        if (nextChar) {
+          targets.push(nextChar);
+        }
+        try {
+          if (!nextChar || targets.length !== example.length) {
+            throw new Error("VocabularyTrainer expected the character after each window.");
           }
-          if (previous) {
-            previous.forEach(function (matrix) {
-              return matrix.destroy();
+          var output = network.forward(example);
+          var loss = _this2.crossEntropy(output, targets);
+          smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
+          network.backward(example, targets, _this2.regularization);
+          _this2.applyStep(++step);
+          if (_this2.verbose && _this2.verboseStep > 0 && (step + 1) % _this2.verboseStep === 0) {
+            _this2.stepCallback({
+              iteration: iteration,
+              loss: smoothLoss
             });
           }
-          previous = example;
-        }, tx, stride);
-      } finally {
-        if (previous) {
-          previous.forEach(function (matrix) {
+        } finally {
+          example.forEach(function (matrix) {
             return matrix.destroy();
           });
+          if (nextChar && targets[targets.length - 1] === nextChar) {
+            nextChar.destroy();
+          }
         }
-      }
+      }, tx, stride, true);
       return step;
     }
   }, {

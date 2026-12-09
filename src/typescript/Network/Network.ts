@@ -479,6 +479,7 @@ class Network extends AbstractNetwork {
         bv?: CalcMatrix2D;
         Wo?: CalcMatrix2D;
         bo?: CalcMatrix2D;
+        recency?: CalcMatrix2D;
       };
       const entry: {
         type: string;
@@ -522,6 +523,7 @@ class Network extends AbstractNetwork {
           Wv: matrix(described.Wv),
           bv: matrix(described.bv),
           Wo: matrix(described.Wo),
+          recency: matrix(described.recency),
         },
       };
       if (typeof described.getHeads === "function") {

@@ -170,7 +170,6 @@ class MultiHeadAttentionLayer extends AbstractLayer {
     this.Wv.destroy();
     this.bv.destroy();
     this.Wo.destroy();
-    this.bo.destroy();
     this.Wq = load("Wq");
     this.bq = load("bq");
     this.Wk = load("Wk");
@@ -178,7 +177,10 @@ class MultiHeadAttentionLayer extends AbstractLayer {
     this.Wv = load("Wv");
     this.bv = load("bv");
     this.Wo = load("Wo");
-    this.bo = load("bo");
+    if (weights.bo) {
+      this.bo.destroy();
+      this.bo = load("bo");
+    }
   }
 }
 

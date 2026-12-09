@@ -18,7 +18,7 @@ DatasetVocabularyBuilder.fromSource(
   console.log("getVocabularySize", inputDataset.getVocabularySize());
 
   const vocabularySize = inputDataset.getVocabularySize();
-  Calc.useGPU();
+  //Calc.useGPU();
   const builder = new NetworkBuilder([vocabularySize]);
   let embedding;
   const recurrent = [];

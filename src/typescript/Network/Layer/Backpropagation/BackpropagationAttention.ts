@@ -21,7 +21,7 @@ export class BackpropagationAttention extends AbstractBackPropagation {
       Calc.run(
         "algebra",
         "algebra_attention_backward",
-        [layer.W, layer.dW, sigma, layer.attentionWeightColumn, count, ...layer.inputSequence],
+        [layer.W, layer.dW, layer.dRecency, sigma, layer.attentionWeightColumn, count, ...layer.inputSequence],
         result,
       );
     });

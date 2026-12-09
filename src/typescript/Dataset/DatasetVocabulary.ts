@@ -103,6 +103,9 @@ export class DatasetVocabulary {
     const jobs: Array<{ line: number; end: number }> = [];
 
     lines.forEach((tokens, line) => {
+      if (this.metaToken && tokens.length <= 2 && tokens.every((token) => token === this.metaToken)) {
+        return;
+      }
       const lastEnd = this.metaToken ? tokens.length - 2 : Math.max(0, tokens.length - 1);
       for (let end = 0; end <= lastEnd; end += stepSize) {
         const target = tokens[end + 1];
@@ -112,6 +115,13 @@ export class DatasetVocabulary {
         jobs.push({ line, end });
       }
     });
+
+    for (let i = jobs.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const swap = jobs[i];
+      jobs[i] = jobs[j];
+      jobs[j] = swap;
+    }
 
     jobs.forEach(({ line, end }) => {
       const tokens = lines[line];

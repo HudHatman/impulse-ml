@@ -471,9 +471,14 @@ __global__ void kernel_dot_columns(const double *direction, PtrList tokens, doub
     }
 }
 
-__global__ void kernel_attention_norm(double *scores, double *weights, int steps) {
+__global__ void kernel_attention_norm(double *scores, double *weights, int steps, const double *recencyPtr) {
     if (threadIdx.x != 0 || blockIdx.x != 0) {
         return;
+    }
+    double recency = recencyPtr[0];
+    for (int step = 0; step < steps; step += 1) {
+        double distance = (double)((steps - 1) - step);
+        scores[step] -= recency * distance;
     }
     double maxScore = -1e300;
     for (int step = 0; step < steps; step += 1) {
@@ -500,6 +505,31 @@ __global__ void kernel_attention_mix(PtrList tokens, const double *weights, doub
         sum += weights[base + step] * tokens.ptr[step][index];
     }
     context[index] += sum;
+}
+
+__global__ void kernel_attention_recency(const double *dz, double *dRecency, int steps) {
+    if (threadIdx.x != 0 || blockIdx.x != 0) {
+        return;
+    }
+    double sum = 0.0;
+    for (int step = 0; step < steps; step += 1) {
+        double distance = (double)((steps - 1) - step);
+        sum -= dz[step] * distance;
+    }
+    dRecency[0] = sum;
+}
+
+__global__ void kernel_add_position(PtrList dest, int width, int base) {
+    int step = blockIdx.y;
+    int index = blockIdx.x * blockDim.x + threadIdx.x;
+    if (step >= dest.count || index >= width) {
+        return;
+    }
+    int position = base + step;
+    double frequency = pow(10000.0, (2.0 * (double)(index / 2)) / (double)width);
+    double angle = (double)position / frequency;
+    double wave = (index % 2 == 0) ? sin(angle) : cos(angle);
+    dest.ptr[step][index] += 0.02 * wave;
 }
 
 __global__ void kernel_attention_dz(const double *weights, const double *upstream, double *dz, int steps) {
@@ -991,6 +1021,9 @@ extern "C" void algebra_embedding_forward(MEMORY *inputs, MEMORY *outputs) {
         PtrList tokens = pack(inputs + 2 + begin, n);
         PtrList dest = pack(outputs + begin, n);
         kernel_affine_list<<<dim3((width + 255) / 256, n), 256>>>(inputs[0].memory, nullptr, tokens, dest, width);
+        if (n > 0 && width > 0) {
+            kernel_add_position<<<dim3((width + 255) / 256, n), 256>>>(dest, width, begin);
+        }
     });
     check("algebra_embedding_forward");
 }
@@ -1022,7 +1055,7 @@ extern "C" void algebra_embedding_backward(MEMORY *inputs, MEMORY *outputs) {
 }
 
 extern "C" void algebra_attention_forward(MEMORY *inputs, MEMORY *outputs) {
-    int steps = (int)inputs[1].hostScalar;
+    int steps = (int)inputs[2].hostScalar;
     int width = inputs[0].rows;
     if (steps <= 0 || width <= 0) {
         return;
@@ -1032,21 +1065,22 @@ extern "C" void algebra_attention_forward(MEMORY *inputs, MEMORY *outputs) {
         return;
     }
     forChunks(steps, [&](int begin, int n) {
-        kernel_dot_columns<<<n, 256>>>(inputs[0].memory, pack(inputs + 2 + begin, n), scores, begin);
+        kernel_dot_columns<<<n, 256>>>(inputs[0].memory, pack(inputs + 3 + begin, n), scores, begin);
     });
-    kernel_attention_norm<<<1, 1>>>(scores, outputs[1].memory, steps);
+    kernel_attention_norm<<<1, 1>>>(scores, outputs[1].memory, steps, inputs[1].memory);
     zeroBuffer(outputs[0].memory, width);
     forChunks(steps, [&](int begin, int n) {
-        kernel_attention_mix<<<(width + 255) / 256, 256>>>(pack(inputs + 2 + begin, n), outputs[1].memory, outputs[0].memory, width, begin);
+        kernel_attention_mix<<<(width + 255) / 256, 256>>>(pack(inputs + 3 + begin, n), outputs[1].memory, outputs[0].memory, width, begin);
     });
     freeAsync(scores);
     check("algebra_attention_forward");
 }
 
 extern "C" void algebra_attention_backward(MEMORY *inputs, MEMORY *outputs) {
-    int steps = (int)inputs[4].hostScalar;
+    int steps = (int)inputs[5].hostScalar;
     int width = inputs[0].rows;
     zeroMatrix(inputs[1]);
+    zeroMatrix(inputs[2]);
     if (steps <= 0 || width <= 0) {
         return;
     }
@@ -1058,15 +1092,16 @@ extern "C" void algebra_attention_backward(MEMORY *inputs, MEMORY *outputs) {
         return;
     }
     forChunks(steps, [&](int begin, int n) {
-        kernel_dot_columns<<<n, 256>>>(inputs[2].memory, pack(inputs + 5 + begin, n), upstream, begin);
+        kernel_dot_columns<<<n, 256>>>(inputs[3].memory, pack(inputs + 6 + begin, n), upstream, begin);
     });
-    kernel_attention_dz<<<1, 1>>>(inputs[3].memory, upstream, dz, steps);
+    kernel_attention_dz<<<1, 1>>>(inputs[4].memory, upstream, dz, steps);
+    kernel_attention_recency<<<1, 1>>>(dz, inputs[2].memory, steps);
     forChunks(steps, [&](int begin, int n) {
         kernel_attention_apply<<<(width + 255) / 256, 256>>>(
-            pack(inputs + 5 + begin, n),
-            inputs[3].memory,
+            pack(inputs + 6 + begin, n),
+            inputs[4].memory,
             dz,
-            inputs[2].memory,
+            inputs[3].memory,
             inputs[0].memory,
             inputs[1].memory,
             pack(outputs + begin, n),

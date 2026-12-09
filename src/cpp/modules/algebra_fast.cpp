@@ -47,6 +47,23 @@ double geluDerivative(double value) {
     return left + right;
 }
 
+// Same scale as the embedding init, so token identity and order start at a similar size.
+constexpr double kPositionScale = 0.02;
+
+void addPosition(Eigen::Ref<Eigen::VectorXd> out, int position) {
+    const int width = static_cast<int>(out.size());
+    if (width <= 0) {
+        return;
+    }
+    const double widthValue = static_cast<double>(width);
+    for (int index = 0; index < width; index += 1) {
+        const double frequency = std::pow(10000.0, (2.0 * static_cast<double>(index / 2)) / widthValue);
+        const double angle = static_cast<double>(position) / frequency;
+        const double wave = (index % 2 == 0) ? std::sin(angle) : std::cos(angle);
+        out[index] += kPositionScale * wave;
+    }
+}
+
 struct AttentionTape {
     std::vector<Eigen::VectorXd> query;
     std::vector<Eigen::VectorXd> key;
@@ -287,7 +304,9 @@ void algebra_embedding_forward(MEMORY *inputs, MEMORY *outputs) {
     const auto weights = mat(inputs[0]);
     const int steps = asCount(inputs[1]);
     for (int step = 0; step < steps; step += 1) {
-        vec(outputs[step]).noalias() = weights * vec(inputs[2 + step]);
+        Eigen::Map<Eigen::VectorXd> out = vec(outputs[step]);
+        out.noalias() = weights * vec(inputs[2 + step]);
+        addPosition(out, step);
     }
 }
 
@@ -305,14 +324,18 @@ void algebra_embedding_backward(MEMORY *inputs, MEMORY *outputs) {
     mat(inputs[1]) = gradient;
 }
 
-// inputs: W (features, 1), count, tokens. outputs: context (features, 1), weights (steps, 1).
+// inputs: W (features, 1), recency (1), count, tokens.
+// outputs: context (features, 1), weights (steps, 1).
+// score_t = w · x_t - recency * (T - 1 - t), so the latest token starts ahead.
 void algebra_attention_forward(MEMORY *inputs, MEMORY *outputs) {
     const Eigen::VectorXd direction = vec(inputs[0]);
-    const int steps = asCount(inputs[1]);
+    const double recency = vec(inputs[1])[0];
+    const int steps = asCount(inputs[2]);
     Eigen::VectorXd scores(steps);
     double maxScore = -std::numeric_limits<double>::infinity();
     for (int step = 0; step < steps; step += 1) {
-        scores[step] = direction.dot(vec(inputs[2 + step]));
+        const double distance = static_cast<double>((steps - 1) - step);
+        scores[step] = direction.dot(vec(inputs[3 + step])) - recency * distance;
         maxScore = std::max(maxScore, scores[step]);
     }
 
@@ -327,33 +350,38 @@ void algebra_attention_forward(MEMORY *inputs, MEMORY *outputs) {
     for (int step = 0; step < steps; step += 1) {
         const double weight = scores[step] / normalizer;
         weights[step] = weight;
-        context.noalias() += weight * vec(inputs[2 + step]);
+        context.noalias() += weight * vec(inputs[3 + step]);
     }
     vec(outputs[0]) = context;
 }
 
-// inputs: W, dW, sigma, weights, count, tokens. outputs: dx per token. dW is replaced.
+// inputs: W, dW, dRecency, sigma, weights, count, tokens. outputs: dx per token.
+// dW and dRecency are replaced. score_t = w · x_t - recency * distance_t.
 void algebra_attention_backward(MEMORY *inputs, MEMORY *outputs) {
     const Eigen::VectorXd direction = vec(inputs[0]);
-    const Eigen::VectorXd sigma = vec(inputs[2]);
-    const Eigen::VectorXd weights = vec(inputs[3]);
-    const int steps = asCount(inputs[4]);
+    const Eigen::VectorXd sigma = vec(inputs[3]);
+    const Eigen::VectorXd weights = vec(inputs[4]);
+    const int steps = asCount(inputs[5]);
 
     Eigen::VectorXd upstream(steps);
     double expected = 0.0;
     for (int step = 0; step < steps; step += 1) {
-        upstream[step] = sigma.dot(vec(inputs[5 + step]));
+        upstream[step] = sigma.dot(vec(inputs[6 + step]));
         expected += weights[step] * upstream[step];
     }
 
     Eigen::VectorXd gradient = Eigen::VectorXd::Zero(direction.size());
+    double dRecency = 0.0;
     for (int step = 0; step < steps; step += 1) {
-        const Eigen::VectorXd token = vec(inputs[5 + step]);
+        const Eigen::VectorXd token = vec(inputs[6 + step]);
+        const double distance = static_cast<double>((steps - 1) - step);
         const double dz = weights[step] * (upstream[step] - expected);
         gradient.noalias() += dz * token;
+        dRecency -= dz * distance;
         vec(outputs[step]) = weights[step] * sigma + dz * direction;
     }
     vec(inputs[1]) = gradient;
+    vec(inputs[2])[0] = dRecency;
 }
 
 // inputs: partCount, stepCount, then tokens in step-major order. outputs: one concatenated column per step.

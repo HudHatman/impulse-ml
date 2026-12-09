@@ -111,38 +111,43 @@ export class VocabularyTrainer extends AbstractTrainer {
     step: number,
   ): number {
     let smoothLoss: number | null = null;
-    let previous: Array<CalcMatrix2D> | null = null;
 
-    try {
-      vocabulary.loop(
-        (example) => {
-          if (previous) {
-            const output = network.forward(previous) as Array<CalcMatrix2D>;
-            const loss = this.crossEntropy(output, previous);
-            smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
-            network.backward(previous, example, this.regularization);
-            this.applyStep(++step);
+    vocabulary.loop(
+      (example, nextChar) => {
+        // The window is the input. Each step predicts the following character,
+        // including the character just after the window. Stride only chooses
+        // where the next window starts.
+        const targets = example.slice(1);
+        if (nextChar) {
+          targets.push(nextChar);
+        }
+        try {
+          if (!nextChar || targets.length !== example.length) {
+            throw new Error("VocabularyTrainer expected the character after each window.");
+          }
+          const output = network.forward(example) as Array<CalcMatrix2D>;
+          const loss = this.crossEntropy(output, targets);
+          smoothLoss = smoothLoss === null ? loss : smoothLoss * 0.99 + loss * 0.01;
+          network.backward(example, targets, this.regularization);
+          this.applyStep(++step);
 
-            if (this.verbose && this.verboseStep > 0 && (step + 1) % this.verboseStep === 0) {
-              this.stepCallback({
-                iteration,
-                loss: smoothLoss,
-              });
-            }
+          if (this.verbose && this.verboseStep > 0 && (step + 1) % this.verboseStep === 0) {
+            this.stepCallback({
+              iteration,
+              loss: smoothLoss,
+            });
           }
-          if (previous) {
-            previous.forEach((matrix) => matrix.destroy());
+        } finally {
+          example.forEach((matrix) => matrix.destroy());
+          if (nextChar && targets[targets.length - 1] === nextChar) {
+            nextChar.destroy();
           }
-          previous = example;
-        },
-        tx,
-        stride,
-      );
-    } finally {
-      if (previous) {
-        previous.forEach((matrix) => matrix.destroy());
-      }
-    }
+        }
+      },
+      tx,
+      stride,
+      true,
+    );
 
     return step;
   }
