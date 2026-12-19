@@ -6,7 +6,6 @@
 #include <v8.h>
 #include <node.h>
 #include <node_buffer.h>
-#include <node_object_wrap.h>
 
 //#include <cuda.h>
 //#include <cuda_runtime.h>
@@ -49,7 +48,7 @@ void Addon::Module::getFunction(const v8::FunctionCallbackInfo <v8::Value> &args
     v8::Isolate * isolate = args.GetIsolate();
     v8::Local<v8::Context> context = isolate->GetCurrentContext();
 
-    Native::Module *m = node::ObjectWrap::Unwrap<Native::Module>(args.This());
+    Native::Module *m = Native::ObjectWrap::Unwrap<Native::Module>(args.This());
 
     v8::String::Utf8Value utf8_value(isolate, args[0].As<v8::String>());
     const char* functionName = *utf8_value;
@@ -88,7 +87,7 @@ void Addon::Module::load(const v8::FunctionCallbackInfo <v8::Value> &args) {
     instance->Set(context, v8::String::NewFromUtf8(isolate, "name").ToLocalChecked(), args[1].As<v8::String>()).ToChecked();
     instance->Set(context, v8::String::NewFromUtf8(isolate, "getFunction").ToLocalChecked(), getFunction).ToChecked();
 
-    Native::Module *m = ObjectWrap::Unwrap<Native::Module>(instance);
+    Native::Module *m = Native::ObjectWrap::Unwrap<Native::Module>(instance);
 
     int deviceId = (int) args[0].As<v8::Number>()->IntegerValue(context).ToChecked();
     v8::String::Utf8Value utf8_value(isolate, args[1].As<v8::String>());

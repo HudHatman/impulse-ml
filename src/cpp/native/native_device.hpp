@@ -7,7 +7,7 @@
 #include <v8.h>
 #include <node.h>
 #include <node_buffer.h>
-#include <node_object_wrap.h>
+#include "object_wrap.hpp"
 
 //#include <cuda.h>
 //#include <cuda_runtime.h>
@@ -18,10 +18,10 @@ namespace Native {
 
 
 
-  class Device : public node::ObjectWrap {
+  class Device : public Native::ObjectWrap {
     public:
-        Device() : node::ObjectWrap(), _deviceId(-1) {}
-        Device(int deviceId) : node::ObjectWrap(), _deviceId(deviceId) {}
+        Device() : Native::ObjectWrap(), _deviceId(-1) {}
+        Device(int deviceId) : Native::ObjectWrap(), _deviceId(deviceId) {}
         ~Device() {}
 
         Native::Memory * alloc(size_t size);

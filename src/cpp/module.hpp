@@ -9,7 +9,7 @@
 #include <v8.h>
 #include <node.h>
 #include <node_buffer.h>
-#include <node_object_wrap.h>
+#include "native/object_wrap.hpp"
 
 //#include <cuda.h>
 //#include <cuda_runtime.h>
@@ -17,7 +17,7 @@
 
 namespace Addon {
 
-  class Module : public node::ObjectWrap {
+  class Module {
     public:
       static void Initialize(v8::Local<v8::Object> exports, v8::Local<v8::Context> context, v8::Isolate* isolate);
       static void getFunction(const v8::FunctionCallbackInfo <v8::Value> &args);

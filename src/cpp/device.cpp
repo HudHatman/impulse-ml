@@ -5,7 +5,6 @@
 #include <v8.h>
 #include <node.h>
 #include <node_buffer.h>
-#include <node_object_wrap.h>
 
 //#include <cuda.h>
 //#include <cuda_runtime.h>
@@ -21,7 +20,7 @@ void Addon::Device::getComputeCapability(const v8::FunctionCallbackInfo<v8::Valu
   v8::Local<v8::Context> context = isolate->GetCurrentContext();
   v8::Local<v8::Object> instance = args.This();
 
-  Native::Device * device = node::ObjectWrap::Unwrap<Native::Device>(instance);
+  Native::Device * device = Native::ObjectWrap::Unwrap<Native::Device>(instance);
 
   int minor = 0, major = 0;
   device->getComputeCapability(&minor, &major);
@@ -37,7 +36,7 @@ void Addon::Device::getTotalMemory(const v8::FunctionCallbackInfo<v8::Value>& ar
   v8::Isolate * isolate = args.GetIsolate();
   v8::Local<v8::Object> instance = args.This();
 
-  Native::Device * d = node::ObjectWrap::Unwrap<Native::Device>(instance);
+  Native::Device * d = Native::ObjectWrap::Unwrap<Native::Device>(instance);
   size_t totalMemory = d->getTotalMemory();
 
   args.GetReturnValue().Set(v8::Number::New(isolate, totalMemory));
@@ -47,7 +46,7 @@ void Addon::Device::getName(const v8::FunctionCallbackInfo<v8::Value>& args) {
   v8::Isolate * isolate = args.GetIsolate();
   v8::Local<v8::Object> instance = args.This();
 
-  Native::Device *d = node::ObjectWrap::Unwrap<Native::Device>(instance);
+  Native::Device *d = Native::ObjectWrap::Unwrap<Native::Device>(instance);
   std::string deviceName = d->getDeviceName();
 
   args.GetReturnValue().Set(v8::String::NewFromUtf8(isolate, deviceName.c_str()).ToLocalChecked());
@@ -98,7 +97,7 @@ void Addon::Device::loadModule(const v8::FunctionCallbackInfo<v8::Value>& args) 
   v8::Local<v8::Context> context = isolate->GetCurrentContext();
   v8::Local<v8::Object> instance = args.This();
 
-  Native::Device *d = node::ObjectWrap::Unwrap<Native::Device>(instance);
+  Native::Device *d = Native::ObjectWrap::Unwrap<Native::Device>(instance);
 
   v8::String::Utf8Value utf8_value(isolate, args[0].As<v8::String>());
   const char* moduleName = *utf8_value;
@@ -130,7 +129,7 @@ void Addon::Device::alloc(const v8::FunctionCallbackInfo<v8::Value>& args) {
   v8::Isolate * isolate = args.GetIsolate();
   v8::Local<v8::Object> instance = args.This();
 
-  Native::Device *d = node::ObjectWrap::Unwrap<Native::Device>(instance);
+  Native::Device *d = Native::ObjectWrap::Unwrap<Native::Device>(instance);
 
   size_t size = args[0].As<v8::Int32>()->Value();
 

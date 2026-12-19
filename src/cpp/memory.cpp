@@ -165,7 +165,7 @@ void Addon::Memory::clone(const v8::FunctionCallbackInfo <v8::Value> &args) {
   v8::Local<v8::Context> context = isolate->GetCurrentContext();
   v8::Local<v8::Object> instance = args.This();
 
-  Native::Memory *m = node::ObjectWrap::Unwrap<Native::Memory>(instance);
+  Native::Memory *m = Native::ObjectWrap::Unwrap<Native::Memory>(instance);
   Native::Memory * clone = m->clone();
 
   args.GetReturnValue().Set(Addon::Memory::NewInstance(isolate, clone));
@@ -181,7 +181,7 @@ void Addon::Memory::setWidth(const v8::FunctionCallbackInfo <v8::Value> &args) {
     return;
   }
 
-  Native::Memory *m = node::ObjectWrap::Unwrap<Native::Memory>(instance);
+  Native::Memory *m = Native::ObjectWrap::Unwrap<Native::Memory>(instance);
   int rows = args[0]->Int32Value(context).ToChecked();
   m->setRows(rows);
 
@@ -199,7 +199,7 @@ void Addon::Memory::setHeight(const v8::FunctionCallbackInfo <v8::Value> &args) 
     return;
   }
 
-  Native::Memory *m = node::ObjectWrap::Unwrap<Native::Memory>(instance);
+  Native::Memory *m = Native::ObjectWrap::Unwrap<Native::Memory>(instance);
   int cols = args[0]->Int32Value(context).ToChecked();
   m->setCols(cols);
 
@@ -214,7 +214,7 @@ void Addon::Memory::reside(const v8::FunctionCallbackInfo <v8::Value> &args) {
         v8::String::NewFromUtf8(isolate, "Argument 0 must be a boolean.").ToLocalChecked()));
     return;
   }
-  Native::Memory *m = node::ObjectWrap::Unwrap<Native::Memory>(instance);
+  Native::Memory *m = Native::ObjectWrap::Unwrap<Native::Memory>(instance);
   m->reside(args[0]->BooleanValue(isolate));
   args.GetReturnValue().Set(instance);
 }
@@ -230,9 +230,9 @@ void Addon::Memory::copyFrom(const v8::FunctionCallbackInfo <v8::Value> &args) {
     return;
   }
 
-  Native::Memory *m = node::ObjectWrap::Unwrap<Native::Memory>(instance);
+  Native::Memory *m = Native::ObjectWrap::Unwrap<Native::Memory>(instance);
   v8::Local<v8::Object> _from = args[0].As<v8::Object>();
-  Native::Memory *from = node::ObjectWrap::Unwrap<Native::Memory>(_from);
+  Native::Memory *from = Native::ObjectWrap::Unwrap<Native::Memory>(_from);
   m->copyFrom(from);
 
   args.GetReturnValue().Set(instance);
@@ -249,7 +249,7 @@ void Addon::Memory::setDepth(const v8::FunctionCallbackInfo <v8::Value> &args) {
     return;
   }
 
-  Native::Memory *m = node::ObjectWrap::Unwrap<Native::Memory>(instance);
+  Native::Memory *m = Native::ObjectWrap::Unwrap<Native::Memory>(instance);
   int depth = args[0]->Int32Value(context).ToChecked();
   m->setDepth(depth);
 
@@ -259,7 +259,7 @@ void Addon::Memory::setDepth(const v8::FunctionCallbackInfo <v8::Value> &args) {
 void Addon::Memory::free(const v8::FunctionCallbackInfo <v8::Value> &args) {
   v8::Local<v8::Object> instance = args.This();
 
-  Native::Memory *m = node::ObjectWrap::Unwrap<Native::Memory>(instance);
+  Native::Memory *m = Native::ObjectWrap::Unwrap<Native::Memory>(instance);
   m->free();
 
   args.GetReturnValue().Set(instance);
@@ -280,7 +280,7 @@ void Addon::Memory::set(const v8::FunctionCallbackInfo <v8::Value> &args) {
   std::shared_ptr<v8::BackingStore> backingStore = jsArray->Buffer()->GetBackingStore();
   double* hostInput = static_cast<double*>(backingStore->Data());
 
-  Native::Memory *m = node::ObjectWrap::Unwrap<Native::Memory>(instance);
+  Native::Memory *m = Native::ObjectWrap::Unwrap<Native::Memory>(instance);
   m->set(hostInput, async);
 
   args.GetReturnValue().Set(instance);
@@ -290,7 +290,7 @@ void Addon::Memory::get(const v8::FunctionCallbackInfo <v8::Value> &args) {
   v8::Isolate* isolate = args.GetIsolate();
   v8::Local<v8::Object> instance = args.This();
 
-  Native::Memory *m = node::ObjectWrap::Unwrap<Native::Memory>(instance);
+  Native::Memory *m = Native::ObjectWrap::Unwrap<Native::Memory>(instance);
 
   v8::Local<v8::ArrayBuffer> arrayBuffer = v8::ArrayBuffer::New(isolate, m->getSize() * sizeof(double));
   std::shared_ptr<v8::BackingStore> backingStore = arrayBuffer->GetBackingStore();

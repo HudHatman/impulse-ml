@@ -8,7 +8,6 @@
 #include <v8.h>
 #include <node.h>
 #include <node_buffer.h>
-#include <node_object_wrap.h>
 
 #define EIGEN_NO_DEBUG
 //#include <cuda.h>

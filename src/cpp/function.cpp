@@ -8,7 +8,6 @@
 #include <v8.h>
 #include <node.h>
 #include <node_buffer.h>
-#include <node_object_wrap.h>
 
 #include "function.hpp"
 #include "memory.hpp"
@@ -91,7 +90,7 @@ void Addon::Function::execute(const v8::FunctionCallbackInfo <v8::Value> &args) 
   std::vector<MEMORY> inputs;
   for (size_t i = 0; i < inputArg->Length(); i++) {
     v8::Local<v8::Value> element = inputArg->Get(isolate->GetCurrentContext(), i).ToLocalChecked();
-    Native::Memory * mem = ObjectWrap::Unwrap<Native::Memory>(element.As<v8::Object>());
+    Native::Memory * mem = Native::ObjectWrap::Unwrap<Native::Memory>(element.As<v8::Object>());
 
     MEMORY mem2;
     mem2.memory = mem->getPointer();
@@ -105,7 +104,7 @@ void Addon::Function::execute(const v8::FunctionCallbackInfo <v8::Value> &args) 
   std::vector<MEMORY> outputs;
   for (size_t i = 0; i < outputArg->Length(); i++) {
     v8::Local<v8::Value> element = outputArg->Get(isolate->GetCurrentContext(), i).ToLocalChecked();
-    Native::Memory * mem = ObjectWrap::Unwrap<Native::Memory>(element.As<v8::Object>());
+    Native::Memory * mem = Native::ObjectWrap::Unwrap<Native::Memory>(element.As<v8::Object>());
 
     MEMORY mem2;
     mem2.memory = mem->getPointer();
@@ -116,7 +115,7 @@ void Addon::Function::execute(const v8::FunctionCallbackInfo <v8::Value> &args) 
 
     outputs.push_back(mem2);
   }
-  Native::Function *fn = node::ObjectWrap::Unwrap<Native::Function>(instance);
+  Native::Function *fn = Native::ObjectWrap::Unwrap<Native::Function>(instance);
   if (fn->getFunction() == nullptr) {
     isolate->ThrowException(v8::Exception::Error(
         v8::String::NewFromUtf8(isolate, "Kernel is not loaded.").ToLocalChecked()));

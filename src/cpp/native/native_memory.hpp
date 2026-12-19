@@ -7,16 +7,16 @@
 #include <v8.h>
 #include <node.h>
 #include <node_buffer.h>
-#include <node_object_wrap.h>
+#include "object_wrap.hpp"
 
 //#include <cuda.h>
 //#include <cuda_runtime.h>
 
 namespace Native {
 
-  class Memory : public node::ObjectWrap {
+  class Memory : public Native::ObjectWrap {
     public:
-        Memory(int deviceId) : node::ObjectWrap() {
+        Memory(int deviceId) : Native::ObjectWrap() {
             this->_deviceId = deviceId;
             this->_size = 0;
         };

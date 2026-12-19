@@ -7,15 +7,15 @@
 #include <v8.h>
 #include <node.h>
 #include <node_buffer.h>
-#include <node_object_wrap.h>
+#include "object_wrap.hpp"
 
 //#include <cuda.h>
 //#include <cuda_runtime.h>
 
 namespace Native {
-    class Module : public node::ObjectWrap {
+    class Module : public Native::ObjectWrap {
     public:
-        Module() : node::ObjectWrap(), _handle(0)/*, _cumodule(0)*/ {}
+        Module() : Native::ObjectWrap(), _handle(0)/*, _cumodule(0)*/ {}
         ~Module() {}
         void wrap(v8::Local<v8::Object> instance);
         //CUmodule getCudaModule();
